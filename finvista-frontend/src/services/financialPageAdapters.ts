@@ -1,5 +1,7 @@
 import {
   getFinancialView,
+  matchesSelection,
+  selectionCaption,
   type FinancialView,
   type ViewFilter,
   type ViewLine,
@@ -25,7 +27,8 @@ const match = (a: string | undefined | null, b: string) =>
 export const selectedLines = (view: FinancialView, filter: ViewFilter) =>
   view.linhas.filter(
     (l) =>
-      match(filter.categoria, l.categoria) && match(filter.centro, l.centro),
+      match(filter.categoria, l.categoria) && match(filter.centro, l.centro) &&
+      matchesSelection(filter.categorias,l.categoria) && matchesSelection(filter.centros,l.centro),
   );
 const iso = (date: Date) => date.toISOString().slice(0, 10);
 export function previousRange(start: string, end: string) {
@@ -56,7 +59,7 @@ export function previousRange(start: string, end: string) {
 }
 async function read(filter: ViewFilter, signal?: AbortSignal) {
   return getFinancialView(
-    { ...filter, categoria: "", centro: "" },
+    { ...filter, categoria: "", centro: "", categorias: undefined, centros: undefined },
     signal ?? new AbortController().signal,
   );
 }
@@ -310,12 +313,16 @@ export async function expensesForFilter(
     ...filter,
     categoria: local.categoria ?? filter.categoria,
     centro: local.centroCusto ?? filter.centro,
+    categorias: local.categorias ?? filter.categorias,
+    centros: local.centros ?? filter.centros,
   };
   const { current, previous, range } = await readPagePair(f, signal);
   const comportamento = filter.consolidado ? "" : local.comportamento;
+  const comportamentos = filter.consolidado || tipo==="RECEITA" ? undefined : local.comportamentos;
+  const naturezas = filter.consolidado || tipo==="RECEITA" ? undefined : local.naturezas;
   const natureza = filter.consolidado ? "" : local.natureza;
   const classifications =
-    comportamento || natureza ? await getCostClassifications(signal) : [];
+    comportamento || natureza || comportamentos!==undefined || naturezas!==undefined ? await getCostClassifications(signal) : [];
   const classify = (lines: ViewLine[]) =>
     lines.filter((l) => {
       if (l.tipo !== tipo) return false;
@@ -327,7 +334,8 @@ export async function expensesForFilter(
       return (
         (!comportamento ||
           comportamento === (c?.comportamento ?? "NAO_CLASSIFICADO")) &&
-        (!natureza || natureza === (c?.natureza ?? "NAO_CLASSIFICADO"))
+        (!natureza || natureza === (c?.natureza ?? "NAO_CLASSIFICADO")) &&
+        matchesSelection(comportamentos,c?.comportamento ?? "NAO_CLASSIFICADO") && matchesSelection(naturezas,c?.natureza ?? "NAO_CLASSIFICADO")
       );
     });
   const now = classify(selectedLines(current, f)),
@@ -339,8 +347,8 @@ export async function expensesForFilter(
     fim: current.intervalo.fim,
     inicioAnterior: range.inicio,
     fimAnterior: range.fim,
-    centroCusto: f.centro || null,
-    categoria: f.categoria || null,
+    centroCusto: f.centro || (f.centros ? selectionCaption(f.centros,"Todos") : null),
+    categoria: f.categoria || (f.categorias ? selectionCaption(f.categorias,"Todas") : null),
     comportamento: comportamento || null,
     natureza: natureza || null,
     total: sum(now, tipo),
@@ -440,7 +448,7 @@ export async function goalTimelineForFilter(
   meta: SpendingGoal,
   signal: AbortSignal,
 ): Promise<GoalTimeline> {
-  const data = await read({ ...filter, categoria: "", centro: "" }, signal);
+  const data = await read({ ...filter, categoria: "", centro: "", categorias: undefined, centros: undefined }, signal);
   const start =
     meta.dataInicio > data.intervalo.inicio
       ? meta.dataInicio

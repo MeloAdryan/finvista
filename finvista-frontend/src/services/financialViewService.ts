@@ -10,7 +10,11 @@ export type ViewPeriod =
   | "ANUAL"
   | "TODOS"
   | "PERSONALIZADO";
+export type ViewSituation = "PAGAS" | "ABERTAS" | "VENCIDAS" | "PARCIAIS";
 export interface ViewFilter {
+  situacoes?: ViewSituation[];
+  categorias?: string[];
+  centros?: string[];
   clienteId?: number;
   consolidado?: boolean;
   usuarioAtendido?: number;
@@ -130,8 +134,11 @@ export async function getFinancialView(
 ): Promise<FinancialView> {
   const params = new URLSearchParams();
   Object.entries(f).forEach(([k, v]) => {
-    if (v) params.set(k, String(v));
+    if (Array.isArray(v)) params.set(`${k}Json`, JSON.stringify(v));
+    else if (v) params.set(k, String(v));
   });
+  if (params.toString().length > 6000)
+    throw new Error("Seleção muito extensa. Reduza a quantidade de opções.");
   const r = await fetch(`${API_URL}/api/analises/financeira?${params}`, {
     credentials: "include",
     cache: "no-store",
@@ -159,7 +166,10 @@ export async function getFinancialView(
     d.filtro.periodo !== f.periodo ||
     d.filtro.situacao !== f.situacao ||
     (d.filtro.categoria || "") !== (f.categoria || "") ||
-    (d.filtro.centro || "") !== (f.centro || "")
+    (d.filtro.centro || "") !== (f.centro || "") ||
+    !sameSelection(d.filtro.situacoes, f.situacoes) ||
+    !sameSelection(d.filtro.categorias, f.categorias) ||
+    !sameSelection(d.filtro.centros, f.centros)
   )
     throw new Error("Resposta incompatível com o filtro aplicado.");
   const expected = viewRange(f);
@@ -201,7 +211,7 @@ export function financialViewCSV(data: FinancialView, lines: ViewLine[]) {
       [
         data.filtro.criterio,
         `${data.intervalo.inicio} a ${data.intervalo.fim}`,
-        data.filtro.situacao,
+        data.filtro.situacoes?.join(" | ") ?? data.filtro.situacao,
         l.data,
         l.id,
         l.documento,
@@ -264,7 +274,25 @@ export function savedViewFilter(clienteId?: number): ViewFilter {
       !["TODAS", "PAGAS"].includes(f.situacao)
     )
       return fallback;
-    return { ...fallback, ...f, clienteId, categoria: "", centro: "" };
+    if (
+      !validSelection(f.categorias) ||
+      !validSelection(f.centros) ||
+      !validSelection(f.situacoes) ||
+      f.situacoes?.some(
+        (s) => !["PAGAS", "ABERTAS", "VENCIDAS", "PARCIAIS"].includes(s),
+      ) ||
+      ((f.criterio === "BAIXA" || f.criterio === "BAIXA_EXTRATO") &&
+        f.situacoes?.some((s) => s !== "PAGAS"))
+    )
+      return fallback;
+    return {
+      ...fallback,
+      ...f,
+      clienteId,
+      categoria: "",
+      centro: "",
+      centros: undefined,
+    };
   } catch {
     return fallback;
   }
@@ -273,9 +301,65 @@ export function saveViewFilter(filter: ViewFilter, clienteId?: number): void {
   try {
     localStorage.setItem(
       `finvista:financial-filter:v1:${clienteId ?? "sessao"}`,
-      JSON.stringify({ ...filter, categoria: "", centro: "", clienteId }),
+      JSON.stringify({
+        ...filter,
+        categoria: "",
+        centro: "",
+        centros: undefined,
+        clienteId,
+      }),
     );
   } catch {
     /* Browser storage may be disabled; applying the filter still works. */
   }
+}
+
+function validSelection(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) &&
+      value.length <= 100 &&
+      value.every(
+        (v) => typeof v === "string" && v.trim().length > 0 && v.length <= 255,
+      ))
+  );
+}
+export function sameSelection(
+  a: string[] | null | undefined,
+  b: string[] | null | undefined,
+): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  const norm = (v: string[]) =>
+    [...new Set(v.map((s) => s.trim().toLocaleLowerCase()))].sort();
+  return JSON.stringify(norm(a)) === JSON.stringify(norm(b));
+}
+export function matchesSelection(
+  values: string[] | undefined,
+  value: string,
+): boolean {
+  return (
+    values === undefined ||
+    values.some(
+      (v) => v.trim().toLocaleLowerCase() === value.trim().toLocaleLowerCase(),
+    )
+  );
+}
+export function selectionCaption(
+  values: string[] | undefined,
+  all: string,
+): string {
+  return values === undefined
+    ? all
+    : values.length === 0
+      ? "Nenhuma opção selecionada"
+      : values.join(", ");
+}
+
+export function selectionParams(filter: ViewFilter): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const key of ["situacoes", "categorias", "centros"] as const) {
+    const values = filter[key];
+    if (values !== undefined) result[`${key}Json`] = JSON.stringify(values);
+  }
+  return result;
 }

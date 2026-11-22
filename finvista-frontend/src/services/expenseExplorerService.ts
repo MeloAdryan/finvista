@@ -3,6 +3,10 @@ import type { ViewFilter } from "./financialViewService";
 import { API_URL } from "../config/api";
 import type { CostBehavior, CostNature } from "./costCenterService";
 export interface ExpenseFilters {
+  categorias?: string[];
+  centros?: string[];
+  comportamentos?: string[];
+  naturezas?: string[];
   inicio?: string;
   fim?: string;
   centroCusto?: string;
@@ -51,7 +55,8 @@ export async function getExpenseAnalysis(
     throw new Error("Aplique um critério de data para consultar receitas.");
   const params = new URLSearchParams();
   Object.entries(filtros).forEach(([k, v]) => {
-    if (v) params.set(k, v);
+    if(Array.isArray(v)) { throw new Error("Seleção múltipla exige o critério financeiro compartilhado."); }
+    else if (v) params.set(k, v);
   });
   const r = await fetch(`${API_URL}/api/despesas/analise?${params}`, {
     credentials: "include",

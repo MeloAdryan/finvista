@@ -1,3 +1,4 @@
+import FinancialSyncHealth from "../components/FinancialSyncHealth";
 import ContaAzulStatementPanel from "../components/ContaAzulStatementPanel";
 import { inspectStatement, type Statement } from "../services/contaAzulStatementService";
 import ContaAzulCoveragePanel from "../components/ContaAzulCoveragePanel";
@@ -238,7 +239,10 @@ function ImportDataWorkspace({ cliente }: { cliente: Cliente | null }) {
         ))}
       </nav>
       <div id="import-area-automacao" hidden={area !== "automacao"}>
-        <ContaAzulAutoPanel key={`automacao-${cliente?.id ?? "nenhum"}`} cliente={cliente} />
+        <>
+          <ContaAzulAutoPanel key={`automacao-${cliente?.id ?? "nenhum"}`} cliente={cliente} />
+          {cliente && <FinancialSyncHealth key={`saude-${cliente.id}`} clienteId={cliente.id} nomeEmpresa={cliente.nome} detalhes />}
+        </>
       </div>
       <div id="import-area-consulta" hidden={area !== "consulta"}>
         {cliente && <ContaAzulCoveragePanel key={`cobertura-${cliente.id}`} clienteId={cliente.id} />}

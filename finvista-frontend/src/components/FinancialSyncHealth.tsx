@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "../config/http";
 import { API_URL } from "../config/api";
 import "../styles/financial-sync-health.css";
+
 type Saude = {
   clienteId: number;
-  ultimaSincronizacao: string | null;
   idadeSegundos: number | null;
-  atrasada: boolean;
   pendencias: number;
   conferencia: string;
   conferidoEm: string | null;
@@ -16,209 +15,142 @@ type Saude = {
   empresaExternaId: string | null;
 };
 type Linha = {
-  mes: string;
-  tipo: string;
-  quantidadeApi: number;
-  quantidadeBanco: number;
-  totalApi: number;
-  totalBanco: number;
-  pagoApi: number;
-  pagoBanco: number;
-  abertoApi: number;
-  abertoBanco: number;
+  mes: string; tipo: string;
+  quantidadeApi: number; quantidadeBanco: number;
+  totalApi: number; totalBanco: number;
+  pagoApi: number; pagoBanco: number;
+  abertoApi: number; abertoBanco: number;
 };
-const dinheiro = (v: number) =>
-  v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-function idade(s: number | null) {
-  if (s === null) return "Sem sincronizaÃ§Ã£o concluÃ­da";
-  if (s < 60) return "SincronizaÃ§Ã£o concluÃ­da hÃ¡ menos de 1 minuto";
-  if (s < 3600)
-    return `SincronizaÃ§Ã£o concluÃ­da hÃ¡ ${Math.floor(s / 60)} min`;
-  if (s < 86400)
-    return `SincronizaÃ§Ã£o concluÃ­da hÃ¡ ${Math.floor(s / 3600)} h`;
-  return `SincronizaÃ§Ã£o concluÃ­da hÃ¡ ${Math.floor(s / 86400)} dia(s)`;
-}
-const rotulos: Record<string, string> = {
-  CONFERIDO: "Conferido no encerramento",
-  DIVERGENTE: "DiferenÃ§as na conferÃªncia",
-  NAO_VERIFICAVEL: "ConferÃªncia nÃ£o verificÃ¡vel",
-  ESCOPO_INCREMENTAL: "Ãšltima coleta incremental",
-  INCOMPLETA: "ConferÃªncia incompleta",
-  SEM_CONFERENCIA: "Sem conferÃªncia registrada",
-};
-export default function FinancialSyncHealth({
-  clienteId,
-  consolidado = false,
-  usuarioAtendido,
-}: {
+type Snapshot = { key: string; rows: Saude[]; em: number; erro: boolean };
+type Props = {
   clienteId?: number;
   consolidado?: boolean;
   usuarioAtendido?: number;
-}) {
-  const [snapshot, setSnapshot] = useState<{
-    key: string;
-    rows: Saude[];
-    em: number;
-  } | null>(null);
-  const [erro, setErro] = useState("");
+  detalhes?: boolean;
+  nomeEmpresa?: string;
+};
+const dinheiro = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const rotulos: Record<string, string> = {
+  CONFERIDO: "Conferido no encerramento",
+  DIVERGENTE: "Diferenças na conferência",
+  NAO_VERIFICAVEL: "Conferência não verificável",
+  ESCOPO_INCREMENTAL: "Última coleta incremental",
+  INCOMPLETA: "Conferência incompleta",
+  SEM_CONFERENCIA: "Sem conferência registrada",
+};
+function idade(s: number | null) {
+  if (s === null) return "Primeira atualização ainda não concluída";
+  if (s < 60) return "Atualizado há menos de um minuto";
+  if (s < 3600) return `Atualizado há ${Math.floor(s / 60)} min`;
+  if (s < 86400) return `Atualizado há ${Math.floor(s / 3600)} h`;
+  return `Atualizado há ${Math.floor(s / 86400)} dia(s)`;
+}
+
+export default function FinancialSyncHealth({
+  clienteId, consolidado = false, usuarioAtendido, detalhes = false, nomeEmpresa,
+}: Props) {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const key = `${clienteId ?? ""}:${consolidado}:${usuarioAtendido ?? ""}`;
   useEffect(() => {
-    const c = new AbortController();
+    if (!consolidado && clienteId === undefined) return;
+    const controller = new AbortController();
     let busy = false;
     async function load() {
-      if (busy) return;
+      if (busy || controller.signal.aborted) return;
       busy = true;
       try {
-        const q = new URLSearchParams({ consolidado: String(consolidado) });
-        if (usuarioAtendido !== undefined)
-          q.set("usuarioAtendido", String(usuarioAtendido));
-        const r = await apiFetch(`${API_URL}/api/analises/sincronizacao?${q}`, {
-          credentials: "include",
-          signal: c.signal,
+        const query = new URLSearchParams({ consolidado: String(consolidado) });
+        if (usuarioAtendido !== undefined) query.set("usuarioAtendido", String(usuarioAtendido));
+        const response = await apiFetch(`${API_URL}/api/analises/sincronizacao?${query}`, {
+          credentials: "include", signal: controller.signal,
         });
-        if (!r.ok) throw new Error();
-        const rows = (await r.json()) as Saude[];
-        if (!c.signal.aborted) {
-          setSnapshot({ key, rows, em: Date.now() });
+        if (!response.ok) throw new Error();
+        const rows = await response.json() as Saude[];
+        if (!Array.isArray(rows) || (!consolidado && rows.some(row => row.clienteId !== clienteId))) throw new Error();
+        if (!controller.signal.aborted) {
+          setSnapshot({ key, rows, em: Date.now(), erro: false });
           setNow(Date.now());
-          setErro("");
         }
       } catch {
-        if (!c.signal.aborted)
-          setErro("NÃ£o foi possÃ­vel atualizar o estado da sincronizaÃ§Ã£o.");
-      } finally {
-        busy = false;
-      }
+        if (!controller.signal.aborted) setSnapshot(previous => ({
+          key, rows: previous?.key === key ? previous.rows : [],
+          em: previous?.key === key ? previous.em : Date.now(), erro: true,
+        }));
+      } finally { busy = false; }
     }
     void load();
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-      void load();
-    }, 60000);
-    return () => {
-      c.abort();
-      window.clearInterval(timer);
-    };
+    const timer = window.setInterval(() => { setNow(Date.now()); void load(); }, 60000);
+    return () => { controller.abort(); window.clearInterval(timer); };
   }, [key, consolidado, usuarioAtendido, clienteId]);
-  const rows = snapshot?.key === key ? snapshot.rows : [];
-  if (!rows.length && !erro) return null;
-  return (
-    <aside
-      className="sync-health"
-      aria-label="AtualizaÃ§Ã£o dos dados financeiros"
-    >
-      {consolidado &&
-        rows.some(
-          (r, i) =>
-            r.empresaExternaId &&
-            rows.some(
-              (o, j) => i !== j && r.empresaExternaId === o.empresaExternaId,
-            ),
-        ) && (
-          <p role="alert" className="sync-health-warning">
-            HÃ¡ cadastros vinculados Ã mesma empresa do Conta Azul nesta
-            seleÃ§Ã£o. A soma consolidada pode contar os mesmos lanÃ§amentos
-            mais de uma vez. Revise os vÃ­nculos e mantenha os cadastros
-            desativados fora da seleÃ§Ã£o.
-          </p>
-        )}
-      {erro && (
-        <p role="status">{erro} O estado exibido pode estar desatualizado.</p>
-      )}
-      {rows.map((r) => {
-        const seconds =
-          r.idadeSegundos === null
-            ? null
-            : r.idadeSegundos +
-              Math.max(0, Math.floor((now - (snapshot?.em ?? now)) / 1000));
-        const atrasada = r.conectada && (seconds === null || seconds > 86400);
-        let mensal: Linha[] = [];
-        try {
-          mensal = JSON.parse(r.conferenciaMensal ?? "[]") as Linha[];
-        } catch {
-          /* Keep the state label if no report can be read. */
-        }
-        return (
-          <div
-            key={r.clienteId}
-            className={atrasada ? "sync-health-warning" : ""}
-          >
-            <p>
-              {consolidado ? `Empresa #${r.clienteId} Â· ` : ""}
-              {r.conectada
-                ? idade(seconds)
-                : "Sem conexÃ£o Conta Azul cadastrada"}{" "}
-              Â· {r.pendencias} pendÃªncia(s)
-              {atrasada &&
-                " Â· AtenÃ§Ã£o: atualizaÃ§Ã£o ausente ou hÃ¡ mais de 24 horas"}
-            </p>
-            {r.conectada && !r.identidadeConfirmada && (
-              <p>
-                IdentificaÃ§Ã£o da empresa no Conta Azul ainda nÃ£o confirmada
-                pelo administrador.
-              </p>
-            )}
-            <details>
-              <summary>
-                {rotulos[r.conferencia] ?? "Sem conferÃªncia registrada"}
-              </summary>
-              <p>
-                A conferÃªncia compara parcelas por mÃªs de vencimento e tipo no
-                encerramento da coleta. NÃ£o confirma extratos bancÃ¡rios nem
-                pagamentos mensais por baixa.
-              </p>
-              {r.conferidoEm && (
-                <p>
-                  VerificaÃ§Ã£o em{" "}
-                  {new Date(r.conferidoEm).toLocaleString("pt-BR")}.
-                </p>
-              )}
-              {mensal.length > 0 && (
-                <div
-                  className="sync-health-scroll"
-                  tabIndex={0}
-                  role="region"
-                  aria-label="ConferÃªncia mensal, role horizontalmente para ver todas as colunas"
-                >
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>MÃªs</th>
-                        <th>Tipo</th>
-                        <th>Qtde API / banco</th>
-                        <th>Total líquido API / banco</th>
-                        <th>Pago API / banco</th>
-                        <th>Aberto API / banco</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {mensal.map((l) => (
-                        <tr key={`${l.mes}:${l.tipo}`}>
-                          <td>{l.mes}</td>
-                          <td>{l.tipo}</td>
-                          <td>
-                            {l.quantidadeApi} / {l.quantidadeBanco}
-                          </td>
-                          <td>
-                            {dinheiro(l.totalApi)} / {dinheiro(l.totalBanco)}
-                          </td>
-                          <td>
-                            {dinheiro(l.pagoApi)} / {dinheiro(l.pagoBanco)}
-                          </td>
-                          <td>
-                            {dinheiro(l.abertoApi)} / {dinheiro(l.abertoBanco)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </details>
-          </div>
-        );
-      })}
-    </aside>
-  );
+
+  const current = snapshot?.key === key ? snapshot : null;
+  const rows = current?.rows ?? [];
+  const conectadas = rows.filter(row => row.conectada);
+  const seconds = (row: Saude) => row.idadeSegundos === null ? null
+    : row.idadeSegundos + Math.max(0, Math.floor((now - (current?.em ?? now)) / 1000));
+  const atrasadas = conectadas.filter(row => { const s = seconds(row); return s !== null && s > 86400; });
+  const semAtualizacao = conectadas.some(row => seconds(row) === null);
+  const pendencias = conectadas.reduce((sum, row) => sum + row.pendencias, 0);
+  const divergente = conectadas.some(row => row.conferencia === "DIVERGENTE");
+  const repetidas = consolidado && conectadas.some((row, i) => row.empresaExternaId &&
+    conectadas.some((other, j) => i !== j && row.empresaExternaId === other.empresaExternaId));
+  const avisos: string[] = [];
+  if (current?.erro) avisos.push("Não foi possível confirmar a atualização dos dados neste momento.");
+  if (repetidas) avisos.push("Há empresas nesta seleção que compartilham a mesma origem de dados. Revise a consolidação para evitar valores duplicados.");
+  if (atrasadas.length) avisos.push(consolidado
+    ? "Os dados de parte das empresas estão sem atualização automática há mais de 24 horas."
+    : "Os dados estão sem atualização automática há mais de 24 horas.");
+  if (semAtualizacao) avisos.push(consolidado
+    ? "A primeira atualização automática ainda não foi concluída para parte das empresas."
+    : "A primeira atualização automática ainda não foi concluída.");
+  if (pendencias > 0) avisos.push("Há atualizações que precisam de revisão pelo responsável pelos dados.");
+  if (divergente) avisos.push("A conferência dos dados encontrou diferenças que precisam de revisão.");
+
+  // Financial pages show meaningful notices only. Missing integration is not a financial error.
+  if (!detalhes) {
+    if (!avisos.length) return null;
+    return <aside className="sync-health sync-health-warning" role="status" aria-label="Avisos sobre os dados">
+      {avisos.map(aviso => <p key={aviso}>{aviso}</p>)}
+    </aside>;
+  }
+  if (!rows.length && !current?.erro) return null;
+  return <section className="sync-health" aria-label={"Atualização e conferência dos dados"}>
+    <h3>{"Atualização e conferência"}</h3>
+    {nomeEmpresa && <p><strong>{nomeEmpresa}</strong></p>}
+    {avisos.map(aviso => <p className="sync-health-warning" key={aviso}>{aviso}</p>)}
+    {rows.map(row => {
+      let mensal: Linha[] = [];
+      try {
+        const parsed: unknown = JSON.parse(row.conferenciaMensal ?? "[]");
+        if (Array.isArray(parsed)) mensal = parsed as Linha[];
+      } catch { /* The summary remains available if its report cannot be read. */ }
+      return <div key={row.clienteId}>
+        <p>{row.conectada ? idade(seconds(row)) : "Sem integração automática cadastrada. Dados importados por arquivo continuam disponíveis."}</p>
+        {row.pendencias > 0 && <p>{row.pendencias === 1
+          ? "Uma atualização aguarda revisão."
+          : `${row.pendencias} atualizações aguardam revisão.`}</p>}
+        {row.conectada && !row.identidadeConfirmada && <p>{"Confira e confirme a empresa na seção Conexão Conta Azul."}</p>}
+        {row.conectada && <details>
+          <summary>{rotulos[row.conferencia] ?? rotulos.SEM_CONFERENCIA}</summary>
+          <p>{"Comparação por mês de vencimento e tipo, no encerramento da coleta. Não representa conciliação com o extrato bancário."}</p>
+          {row.conferidoEm && <p>{"Verificação em "}{new Date(row.conferidoEm).toLocaleString("pt-BR")}.</p>}
+          {mensal.length > 0 && <>
+            <p>{"Deslize a tabela para consultar todas as colunas."}</p>
+            <div className="sync-health-scroll" tabIndex={0} role="region" aria-label={"Conferência mensal"}>
+              <table><thead><tr>
+                <th>{"Mês"}</th><th>Tipo</th><th>Quantidade: origem / FinVista</th>
+                <th>{"Total líquido: origem / FinVista"}</th><th>Pago: origem / FinVista</th><th>Aberto: origem / FinVista</th>
+              </tr></thead><tbody>{mensal.map(line => <tr key={`${line.mes}:${line.tipo}`}>
+                <td>{line.mes}</td><td>{line.tipo}</td><td>{line.quantidadeApi} / {line.quantidadeBanco}</td>
+                <td>{dinheiro(line.totalApi)} / {dinheiro(line.totalBanco)}</td>
+                <td>{dinheiro(line.pagoApi)} / {dinheiro(line.pagoBanco)}</td>
+                <td>{dinheiro(line.abertoApi)} / {dinheiro(line.abertoBanco)}</td>
+              </tr>)}</tbody></table>
+            </div>
+          </>}
+        </details>}
+      </div>;
+    })}
+  </section>;
 }

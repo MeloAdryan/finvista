@@ -1,3 +1,5 @@
+import ChecklistFilter from "./ChecklistFilter";
+import { selectionCaption } from "../services/financialViewService";
 import { criterionNames } from "../services/financialViewService";
 import { useContext } from "react";
 import {
@@ -49,6 +51,7 @@ export default function ExpenseExplorer({
   const [pagina, setPagina] = useState(0);
   const [busca, setBusca] = useState("");
   const analisePorCategoria = prioridade === "categorias";
+  const checklist = prioridade === "centros" && !!viewFilter;
   const [tipo, setTipo] = useState<"DESPESA" | "RECEITA">("DESPESA");
   const receitas = tipo === "RECEITA";
   const prefixoCsv = receitas ? "receitas" : "despesas";
@@ -66,7 +69,7 @@ export default function ExpenseExplorer({
       setLoading(true);
       try {
         const d = await getExpenseAnalysis(
-          receitas ? { ...filtros, comportamento: "", natureza: "" } : filtros,
+          receitas ? { ...filtros, comportamento: "", natureza: "", comportamentos: undefined, naturezas: undefined } : filtros,
           c.signal,
           viewFilter ?? undefined,
           tipo,
@@ -76,7 +79,7 @@ export default function ExpenseExplorer({
           atualizarPeriodo({
             inicio: d.inicio,
             fim: d.fim,
-            categoria: d.categoria ?? undefined,
+            categoria: filtros.categorias ? undefined : d.categoria ?? undefined,
           });
           setDraft({ ...filtros, inicio: d.inicio, fim: d.fim });
           setErro("");
@@ -107,6 +110,7 @@ export default function ExpenseExplorer({
   ]);
   function aplicar(e: FormEvent) {
     e.preventDefault();
+    if([draft.categorias,draft.centros,draft.comportamentos,draft.naturezas].some(v=>v?.length===0)){setErro("Selecione ao menos uma opção em cada filtro, ou use Selecionar todas.");return;}
     if (
       (!analisePorCategoria || !viewFilter) &&
       (!draft.inicio || !draft.fim || draft.fim < draft.inicio)
@@ -396,8 +400,8 @@ export default function ExpenseExplorer({
                 {viewFilter && (
                   <span>{criterionNames[viewFilter.criterio]}</span>
                 )}
-                <span>Centro: {dados.centroCusto || "Todos"}</span>
-                <span>Categoria: {dados.categoria || "Todas"}</span>
+                <span>Centro: {selectionCaption(filtros.centros,dados.centroCusto || "Todos")}</span>
+                <span>Categoria: {selectionCaption(filtros.categorias,dados.categoria || "Todas")}</span>
                 {!receitas && filtros.comportamento && (
                   <span>
                     Comportamento:{" "}
@@ -445,7 +449,9 @@ export default function ExpenseExplorer({
               </label>
             </>
           )}
-          <label>
+          {checklist ? <ChecklistFilter label="Centro de custo" allLabel="Todos os centros" disabled={loading}
+            value={draft.centroCusto ? [draft.centroCusto] : draft.centros}
+            options={(dados?.centrosDisponiveis ?? []).map(v=>({value:v,label:v}))} onChange={v=>setDraft({...draft,centroCusto:"",centros:v})} /> : (<label>
             Centro de custo
             <select
               disabled={loading}
@@ -459,8 +465,10 @@ export default function ExpenseExplorer({
                 <option key={n}>{n}</option>
               ))}
             </select>
-          </label>
-          <label>
+          </label>)}
+          {checklist ? <ChecklistFilter label="Categoria" allLabel="Todas as categorias" disabled={loading}
+            value={draft.categoria ? [draft.categoria] : draft.categorias}
+            options={(dados?.categoriasDisponiveis ?? []).map(v=>({value:v,label:v}))} onChange={v=>setDraft({...draft,categoria:"",categorias:v})} /> : (<label>
             Categoria
             <select
               disabled={loading}
@@ -474,7 +482,7 @@ export default function ExpenseExplorer({
                 <option key={n}>{n}</option>
               ))}
             </select>
-          </label>
+          </label>)}
           <div
             id={analisePorCategoria ? "expense-local-filters" : undefined}
             className="ax-advanced-fields"
@@ -484,7 +492,9 @@ export default function ExpenseExplorer({
               (analisePorCategoria && !filtrosAbertos)
             }
           >
-            <label>
+            {checklist ? <ChecklistFilter label="Comportamento" allLabel="Todos" disabled={loading}
+            value={draft.comportamento ? [draft.comportamento] : draft.comportamentos}
+            options={(["FIXO","VARIAVEL","NAO_CLASSIFICADO"]).map(v=>({value:v,label:({FIXO:"Fixo",VARIAVEL:"Variável",NAO_CLASSIFICADO:"Não classificado",TAXAS:"Taxas",IMPOSTOS:"Impostos",PESSOAL:"Pessoal",SERVICOS:"Serviços",MATERIAIS:"Materiais",OUTROS:"Outros"} as Record<string,string>)[v]}))} onChange={v=>setDraft({...draft,comportamento:"",comportamentos:v})} /> : (<label>
               Comportamento
               <select
                 disabled={loading}
@@ -502,8 +512,10 @@ export default function ExpenseExplorer({
                 <option value="VARIAVEL">Variável</option>
                 <option value="NAO_CLASSIFICADO">Não classificado</option>
               </select>
-            </label>
-            <label>
+            </label>)}
+            {checklist ? <ChecklistFilter label="Natureza" allLabel="Todas" disabled={loading}
+            value={draft.natureza ? [draft.natureza] : draft.naturezas}
+            options={(["TAXAS","IMPOSTOS","PESSOAL","SERVICOS","MATERIAIS","OUTROS","NAO_CLASSIFICADO"]).map(v=>({value:v,label:({FIXO:"Fixo",VARIAVEL:"Variável",NAO_CLASSIFICADO:"Não classificado",TAXAS:"Taxas",IMPOSTOS:"Impostos",PESSOAL:"Pessoal",SERVICOS:"Serviços",MATERIAIS:"Materiais",OUTROS:"Outros"} as Record<string,string>)[v]}))} onChange={v=>setDraft({...draft,natureza:"",naturezas:v})} /> : (<label>
               Natureza
               <select
                 disabled={loading}
@@ -530,7 +542,7 @@ export default function ExpenseExplorer({
                   </option>
                 ))}
               </select>
-            </label>
+            </label>)}
           </div>
           <div className="ax-actions">
             <button disabled={loading} type="submit">
@@ -541,7 +553,7 @@ export default function ExpenseExplorer({
               type="button"
               onClick={() => setFiltros({})}
             >
-              {analisePorCategoria && viewFilter
+              {checklist ? "Limpar filtros desta análise" : analisePorCategoria && viewFilter
                 ? "Limpar filtros locais"
                 : "Voltar ao mês de referência"}
             </button>
@@ -552,10 +564,9 @@ export default function ExpenseExplorer({
             Exibido: {datas(dados.inicio, dados.fim)} · comparação:{" "}
             {datas(dados.inicioAnterior, dados.fimAnterior)} ·{" "}
             {dados.centroCusto || "Todos os centros"} ·{" "}
-            {dados.categoria || "Todas as categorias"}. Os gráficos usam os
-            filtros aplicados. Datas e categoria são compartilhadas com o
-            painel. Centro, comportamento e natureza se aplicam somente a esta
-            análise.
+            {dados.categoria || "Todas as categorias"}. {checklist
+              ? "Os filtros desta análise se aplicam aos indicadores abaixo, gráficos, comparação e CSV. O resumo de execução orçamentária acima mantém o recorte global."
+              : "Os gráficos usam os filtros aplicados. Datas e categoria são compartilhadas com o painel. Centro, comportamento e natureza se aplicam somente a esta análise."}
           </p>
         )}
       </section>

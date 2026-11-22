@@ -1,3 +1,4 @@
+import ChecklistFilter from "./ChecklistFilter";
 import FinancialSyncHealth from "./FinancialSyncHealth";
 import {
   useCallback,
@@ -14,6 +15,7 @@ import {
 } from "../contexts/financialViewContext";
 import {
   criterionNames,
+  selectionCaption,
   getFinancialView,
   savedViewFilter,
   saveViewFilter,
@@ -73,6 +75,9 @@ export default function FinancialCriteriaWorkspace({
     () => ({
       ...applied,
       categoria: page === "dashboard" ? applied.categoria : "",
+      categorias: page === "dashboard" ? applied.categorias : undefined,
+      situacoes: page === "dashboard" ? applied.situacoes : undefined,
+      centros: undefined,
       centro: "",
       clienteId: consolidado ? undefined : clienteId,
       consolidado: consolidado || undefined,
@@ -100,7 +105,13 @@ export default function FinancialCriteriaWorkspace({
     if (!enabled || projection) return;
     const c = new AbortController();
     void getFinancialView(
-      { ...scopedFilter, categoria: "", centro: "" },
+      {
+        ...scopedFilter,
+        categoria: "",
+        centro: "",
+        categorias: undefined,
+        centros: undefined,
+      },
       c.signal,
     )
       .then((data) => {
@@ -125,6 +136,12 @@ export default function FinancialCriteriaWorkspace({
       setError("Informe as datas em ordem válida.");
       return;
     }
+    if (draft.categorias?.length === 0 || draft.situacoes?.length === 0) {
+      setError(
+        "Selecione ao menos uma categoria e uma situação, ou use Selecionar todas.",
+      );
+      return;
+    }
     update({ ...draft });
     setFiltersOpen(false);
   }
@@ -145,7 +162,29 @@ export default function FinancialCriteriaWorkspace({
               <h1>Painel executivo</h1>
               <p>
                 {criterionNames[applied.criterio]} ·{" "}
-                {applied.categoria || "Todas as categorias"}
+                {applied.categoria ||
+                  selectionCaption(applied.categorias, "Todas as categorias")}
+                {applied.situacoes && (
+                  <>
+                    {" "}
+                    ·{" "}
+                    {applied.situacoes
+                      .map(
+                        (s) =>
+                          ({
+                            PAGAS:
+                              applied.criterio === "BAIXA" ||
+                              applied.criterio === "BAIXA_EXTRATO"
+                                ? "Com baixa conferida"
+                                : "Quitadas",
+                            ABERTAS: "Em aberto",
+                            VENCIDAS: "Vencidas",
+                            PARCIAIS: "Parcialmente pagas",
+                          })[s],
+                      )
+                      .join(", ")}
+                  </>
+                )}
               </p>
             </div>
             <div className="exec-header-actions">
@@ -194,6 +233,7 @@ export default function FinancialCriteriaWorkspace({
                       ...draft,
                       criterio: e.target.value as ViewFilter["criterio"],
                       situacao: "TODAS",
+                      situacoes: undefined,
                     })
                   }
                 >
@@ -270,59 +310,88 @@ export default function FinancialCriteriaWorkspace({
                 </label>
               </>
             )}
-            {!projection && (
-              <label>
-                Situação
-                <select
-                  aria-label="Situação"
-                  value={draft.situacao}
-                  onChange={(e) =>
+            {!projection &&
+              (page === "dashboard" ? (
+                <ChecklistFilter
+                  label="Situação"
+                  allLabel="Todas"
+                  value={
+                    draft.situacoes ??
+                    (draft.situacao === "TODAS" ? undefined : [draft.situacao])
+                  }
+                  options={
+                    baixa
+                      ? [{ value: "PAGAS", label: "Com baixa conferida" }]
+                      : [
+                          { value: "PAGAS", label: "Quitadas" },
+                          { value: "ABERTAS", label: "Em aberto" },
+                          {
+                            value: "VENCIDAS",
+                            label: "Vencidas e em aberto hoje",
+                          },
+                          { value: "PARCIAIS", label: "Parcialmente pagas" },
+                        ]
+                  }
+                  onChange={(v) =>
                     setDraft({
                       ...draft,
-                      situacao: e.target.value as ViewFilter["situacao"],
+                      situacao: "TODAS",
+                      situacoes: v as ViewFilter["situacoes"],
                     })
                   }
-                >
-                  <option value="TODAS">Todas</option>
-                  <option value="PAGAS">
-                    {baixa ? "Com baixa conferida" : "Quitadas"}
-                  </option>
-                  {!baixa && (
-                    <>
-                      <option value="ABERTAS">Em aberto</option>
-                      <option value="VENCIDAS">
-                        Vencidas e em aberto hoje
-                      </option>
-                      <option value="PARCIAIS">Parcialmente pagas</option>
-                    </>
-                  )}
-                </select>
-              </label>
-            )}
-            {page === "dashboard" && (
-              <label>
-                Categoria
-                <select
-                  aria-label="Categoria"
-                  value={draft.categoria}
-                  onChange={(e) =>
-                    setDraft({ ...draft, categoria: e.target.value })
-                  }
-                >
-                  <option value="">Todas as categorias</option>
-                  {Array.from(
-                    new Set(
-                      [...(meta?.categorias ?? []), applied.categoria].filter(
-                        Boolean,
-                      ),
-                    ),
-                  ).map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                />
+              ) : (
+                <label>
+                  Situação
+                  <select
+                    aria-label="Situação"
+                    value={draft.situacao}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        situacao: e.target.value as ViewFilter["situacao"],
+                        situacoes: undefined,
+                      })
+                    }
+                  >
+                    <option value="TODAS">Todas</option>
+                    <option value="PAGAS">
+                      {baixa ? "Com baixa conferida" : "Quitadas"}
                     </option>
-                  ))}
-                </select>
-              </label>
+                    {!baixa && (
+                      <>
+                        <option value="ABERTAS">Em aberto</option>
+                        <option value="VENCIDAS">
+                          Vencidas e em aberto hoje
+                        </option>
+                        <option value="PARCIAIS">Parcialmente pagas</option>
+                      </>
+                    )}
+                  </select>
+                </label>
+              ))}
+            {page === "dashboard" && (
+              <ChecklistFilter
+                label="Categoria"
+                allLabel="Todas as categorias"
+                value={draft.categoria ? [draft.categoria] : draft.categorias}
+                options={Array.from(
+                  new Set(
+                    [
+                      ...(meta?.categorias ?? []),
+                      ...(draft.categorias ?? []),
+                      ...(applied.categorias ?? []),
+                      draft.categoria,
+                      applied.categoria,
+                    ].filter(Boolean),
+                  ),
+                )
+                  .sort((a, b) => a.localeCompare(b, "pt-BR"))
+                  .map((v) => ({ value: v, label: v }))}
+                onChange={(v) =>
+                  setDraft({ ...draft, categoria: "", categorias: v })
+                }
+              />
             )}
             <div className="fvf-buttons">
               <button

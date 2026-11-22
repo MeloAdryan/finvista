@@ -1,4 +1,5 @@
 import FinancialRecordDialog from "./FinancialRecordDialog";
+import { selectionCaption, selectionParams } from "../services/financialViewService";
 import { FinancialViewContext } from "../contexts/financialViewContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -55,14 +56,14 @@ export default function DashboardFilteredDetail({
       </header>
       <p>
         {dataBR(analise.inicio)} até {dataBR(analise.fim)} ·{" "}
-        {analise.categoria ?? "Todas as categorias"}
+        {analise.categoria ?? selectionCaption(filter?.categorias,"Todas as categorias")}
       </p>
       <p>
         <strong>Total: {brl(total)}</strong> · {itens.length} lançamentos
       </p>
       <p>
         O valor selecionado segue o critério e o período dos gráficos e soma
-        apenas os rateios da categoria escolhida. O valor integral corresponde
+        apenas os rateios das categorias selecionadas. O valor integral corresponde
         ao mesmo lançamento no critério aplicado, antes do filtro de categoria.
       </p>
       <button
@@ -120,6 +121,7 @@ export default function DashboardFilteredDetail({
                             criterio: filter.criterio,
                             periodo: "PERSONALIZADO",
                             situacao: filter.situacao,
+                            ...selectionParams(filter),
                             inicio: analise.inicio,
                             fim: analise.fim,
                             categoria: analise.categoria ?? "",

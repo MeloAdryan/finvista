@@ -404,4 +404,50 @@ class FinancialViewServiceTest {
         }
     }
 
+
+    private Filtro multi(Criterio criterio,List<Situacao> situacoes,List<String> categorias,List<String> centros) {
+        return new Filtro(criterio,Periodo.PERSONALIZADO,Situacao.TODAS,today,
+            LocalDate.of(2026,9,1),LocalDate.of(2026,9,30),null,null,situacoes,categorias,centros);
+    }
+    private FinancialTransaction rateioMulti() {
+        var t=item();t.setDataCompetencia(LocalDate.of(2026,9,3));t.setValor(new BigDecimal("1000"));
+        t.setValorTotalRealizado(new BigDecimal("400"));t.setValorTotalAberto(new BigDecimal("600"));
+        when(allocations.dividirDetalhado(7L,List.of(t))).thenReturn(List.of(
+            new ExpenseAllocationService.ParteDetalhada(t,new ExpenseAllocationService.Parte("Aluguel","Administrativo",new BigDecimal("600"))),
+            new ExpenseAllocationService.ParteDetalhada(t,new ExpenseAllocationService.Parte("Serviços","Comercial",new BigDecimal("400")))));
+        return t;
+    }
+    @Test void checklistSomaSomenteRateiosSelecionados() {
+        rateioMulti();var r=service.consultar(multi(Criterio.COMPETENCIA,null,List.of("Aluguel","Materiais"),null));
+        assertEquals(0,new BigDecimal("600").compareTo(r.totais().despesa()));assertEquals(1,r.linhas().size());
+        assertEquals(0,new BigDecimal("600").compareTo(r.serie().stream().map(Serie::despesa).reduce(BigDecimal.ZERO,BigDecimal::add)));
+    }
+    @Test void situacoesSobrepostasNaoDuplicamLancamento() {
+        rateioMulti();var r=service.consultar(multi(Criterio.COMPETENCIA,List.of(Situacao.ABERTAS,Situacao.VENCIDAS,Situacao.PARCIAIS),null,null));
+        assertEquals(0,new BigDecimal("1000").compareTo(r.totais().despesa()));assertEquals(1,r.linhas().stream().map(Linha::id).distinct().count());
+    }
+    @Test void categoriasECentrosFormamIntersecao() {
+        rateioMulti();var r=service.consultar(multi(Criterio.COMPETENCIA,null,List.of("Aluguel","Serviços"),List.of("Administrativo")));
+        assertEquals(0,new BigDecimal("600").compareTo(r.totais().despesa()));
+    }
+    @Test void selecaoVaziaNuncaAmpliaParaTodas() {
+        rateioMulti();assertEquals(0,service.consultar(multi(Criterio.COMPETENCIA,null,List.of(),null)).linhas().size());
+        assertEquals(0,service.consultar(multi(Criterio.COMPETENCIA,List.of(),null,null)).linhas().size());
+    }
+    @Test void todasAsCategoriasPreservamTotalOriginal() {
+        rateioMulti();var single=service.consultar(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO));
+        var multi=service.consultar(multi(Criterio.COMPETENCIA,null,null,null));assertEquals(single.totais(),multi.totais());assertEquals(single.linhas(),multi.linhas());
+    }
+    @Test void baixaRejeitaSituacoesDeContasAbertas() {
+        assertThrows(IllegalArgumentException.class,()->service.consultar(multi(Criterio.BAIXA,List.of(Situacao.PAGAS,Situacao.VENCIDAS),null,null)));
+    }
+    @Test void selecoesRepetidasSaoNormalizadas() {
+        var f=multi(Criterio.COMPETENCIA,List.of(Situacao.ABERTAS,Situacao.ABERTAS),List.of("Aluguel"," aluguel "),null);
+        assertEquals(1,f.situacoes().size());assertEquals(1,f.categorias().size());
+    }
+    @Test void virgulaNoNomeNaoSeparaCategorias() {
+        var f=multi(Criterio.COMPETENCIA,null,List.of("Materiais, escritório"),null);
+        assertEquals(1,f.categorias().size());assertTrue(FinancialViewService.correspondeSelecao(null,f.categorias(),"Materiais, escritório"));
+        assertFalse(FinancialViewService.correspondeSelecao(null,f.categorias(),"Materiais"));
+    }
 }

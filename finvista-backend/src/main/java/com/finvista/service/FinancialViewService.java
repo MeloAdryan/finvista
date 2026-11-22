@@ -27,7 +27,41 @@ public class FinancialViewService {
     }
 
     public record Filtro(Criterio criterio, Periodo periodo, Situacao situacao,
-            LocalDate referencia, LocalDate inicio, LocalDate fim, String categoria, String centro) {}
+            LocalDate referencia, LocalDate inicio, LocalDate fim, String categoria, String centro,
+            List<Situacao> situacoes, List<String> categorias, List<String> centros) {
+        public Filtro(Criterio criterio, Periodo periodo, Situacao situacao,
+                LocalDate referencia, LocalDate inicio, LocalDate fim, String categoria, String centro) {
+            this(criterio,periodo,situacao,referencia,inicio,fim,categoria,centro,null,null,null);
+        }
+        public Filtro {
+            categorias=normalizarSelecao(categorias); centros=normalizarSelecao(centros);
+            if(situacoes!=null) {
+                if(situacoes.size()>5 || situacoes.stream().anyMatch(Objects::isNull)) throw new IllegalArgumentException("Situações inválidas.");
+                situacoes=situacoes.stream().distinct().sorted().toList();
+                if(situacoes.contains(Situacao.TODAS)) {
+                    if(situacoes.size()!=1) throw new IllegalArgumentException("Todas não pode ser combinada com outras situações.");
+                    situacoes=null;
+                }
+            }
+        }
+    }
+    static List<String> normalizarSelecao(List<String> values) {
+        if(values==null) return null;
+        if(values.size()>100) throw new IllegalArgumentException("Selecione até 100 opções.");
+        var unicos=new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+        for(String v:values) {
+            if(v==null || v.isBlank() || v.length()>255) throw new IllegalArgumentException("Seleção inválida.");
+            unicos.add(v.trim());
+        }
+        return List.copyOf(unicos);
+    }
+    static boolean correspondeSelecao(String unico,List<String> varios,String valor) {
+        return filtro(unico,valor) && (varios==null || varios.stream().anyMatch(v->v.equalsIgnoreCase(valor)));
+    }
+    static boolean correspondeSituacoes(FinancialTransaction t,Filtro f,LocalDate hoje) {
+        return f.situacoes()==null ? correspondeSituacao(t,f.situacao(),hoje)
+            : f.situacoes().stream().anyMatch(s->correspondeSituacao(t,s,hoje));
+    }
 
     public record Faixa(LocalDate inicio, LocalDate fim) {}
 
@@ -190,7 +224,8 @@ public class FinancialViewService {
         Objects.requireNonNull(f.criterio());
         Objects.requireNonNull(f.periodo());
         Objects.requireNonNull(f.situacao());
-        if ((f.criterio() == Criterio.BAIXA || f.criterio() == Criterio.BAIXA_EXTRATO) && f.situacao() != Situacao.TODAS && f.situacao() != Situacao.PAGAS) {
+        if ((f.criterio() == Criterio.BAIXA || f.criterio() == Criterio.BAIXA_EXTRATO) && (f.situacoes()==null ? f.situacao()!=Situacao.TODAS && f.situacao()!=Situacao.PAGAS
+                : f.situacoes().stream().anyMatch(s->s!=Situacao.TODAS && s!=Situacao.PAGAS))) {
             throw new IllegalArgumentException("Baixa consulta valores pagos/recebidos. Para contas abertas ou vencidas, use vencimento.");
         }
         if ((f.categoria() != null && f.categoria().length() > 255) || (f.centro() != null && f.centro().length() > 255)) {
@@ -232,8 +267,8 @@ public class FinancialViewService {
                 }
                 continue;
             }
-            if (!correspondeSituacao(t, f.situacao(), hoje)) {
-                if (f.situacao() != Situacao.TODAS && (t.getValorTotalAberto() == null || t.getValorTotalRealizado() == null)) {
+            if (!correspondeSituacoes(t, f, hoje)) {
+                if ((f.situacao() != Situacao.TODAS || f.situacoes()!=null) && (t.getValorTotalAberto() == null || t.getValorTotalRealizado() == null)) {
                     contar(excluidos, "Sem valores suficientes para a situação");
                 }
                 continue;
@@ -290,7 +325,7 @@ public class FinancialViewService {
         }
         var categorias = todas.stream().map(Linha::categoria).distinct().sorted().toList();
         var centros = todas.stream().map(Linha::centro).distinct().sorted().toList();
-        var linhas = todas.stream().filter(l -> filtro(f.categoria(), l.categoria()) && filtro(f.centro(), l.centro()))
+        var linhas = todas.stream().filter(l -> (f.situacoes()==null || !f.situacoes().isEmpty()) && correspondeSelecao(f.categoria(), f.categorias(), l.categoria()) && correspondeSelecao(f.centro(), f.centros(), l.centro()))
                 .sorted(Comparator.comparing(Linha::data).thenComparing(Linha::id, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
         List<Limite> metas = new ArrayList<>(), orcamentos = new ArrayList<>();
         if (incluirLimites) {
@@ -352,7 +387,7 @@ public class FinancialViewService {
         var within = base.stream().filter(l -> !l.data().isBefore(range.inicio()) && !l.data().isAfter(range.fim())).toList();
         var categories = within.stream().map(Linha::categoria).distinct().sorted().toList();
         var centers = within.stream().map(Linha::centro).distinct().sorted().toList();
-        var lines = within.stream().filter(l -> filtro(f.categoria(), l.categoria()) && filtro(f.centro(), l.centro()))
+        var lines = within.stream().filter(l -> (f.situacoes()==null || !f.situacoes().isEmpty()) && correspondeSelecao(f.categoria(), f.categorias(), l.categoria()) && correspondeSelecao(f.centro(), f.centros(), l.centro()))
                 .sorted(Comparator.comparing(Linha::data).thenComparing(Linha::id)).toList();
         List<Limite> goalLimits = new ArrayList<>(), budgetLimits = new ArrayList<>();
         if (incluirLimites) {

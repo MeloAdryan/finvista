@@ -29,7 +29,9 @@ public class FinancialManagementController {
     }
 
     private Filtro filter(Map<String, String> q) {
-        return new Filtro(Criterio.valueOf(q.getOrDefault("criterio", "COMPETENCIA")), Periodo.valueOf(q.getOrDefault("periodo", "PERSONALIZADO")), Situacao.valueOf(q.getOrDefault("situacao", "TODAS")), date(q, "referencia"), date(q, "inicio"), date(q, "fim"), q.get("categoria"), q.get("centro"));
+        return new Filtro(Criterio.valueOf(q.getOrDefault("criterio", "COMPETENCIA")), Periodo.valueOf(q.getOrDefault("periodo", "PERSONALIZADO")), Situacao.valueOf(q.getOrDefault("situacao", "TODAS")), date(q, "referencia"), date(q, "inicio"), date(q, "fim"), q.get("categoria"), q.get("centro"),
+            q.containsKey("situacoesJson")?FinancialViewController.lista(q.get("situacoesJson")).stream().map(Situacao::valueOf).toList():null,
+            FinancialViewController.lista(q.get("categoriasJson")),FinancialViewController.lista(q.get("centrosJson")));
     }
 
     private <T> ResponseEntity<T> ok(T value) {
