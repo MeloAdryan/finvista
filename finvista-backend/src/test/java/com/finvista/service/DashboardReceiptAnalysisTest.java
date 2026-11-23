@@ -20,6 +20,7 @@ class DashboardReceiptAnalysisTest {
         when(context.getClienteAtualId()).thenReturn(7L);
         when(reference.obterMesReferencia()).thenReturn(YearMonth.of(2026, 10));
         var t = new FinancialTransaction(LocalDate.of(2026, 10, 4), "Receita", "RECEITA", new BigDecimal("100"), "Serviços", null, "CONTA_AZUL_API", "abc");
+        t.setCentroCusto("Receita");
         t.setDataRealizacao(LocalDate.of(2026, 11, 2));
         t.setValorRealizado(new BigDecimal("40"));
         t.setValorAberto(new BigDecimal("60"));

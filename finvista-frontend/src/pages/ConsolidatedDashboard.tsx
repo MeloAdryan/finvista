@@ -85,7 +85,9 @@ export default function ConsolidatedDashboard({
         <p>
           Visão de consulta das empresas autorizadas. Os totais somam os valores
           registrados em cada empresa, sem eliminação contábil de operações
-          entre empresas.
+          entre empresas. O indicador de receita considera somente valores
+          vinculados ao centro de custo “Receita”, conforme o critério
+          selecionado.
         </p>
         <form className="fe-inputs" onSubmit={aplicar}>
           <label>

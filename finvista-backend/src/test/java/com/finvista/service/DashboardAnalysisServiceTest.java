@@ -36,12 +36,30 @@ class DashboardAnalysisServiceTest {
         when(t.getTipo()).thenReturn(tipo);
         when(t.getValor()).thenReturn(new BigDecimal(valor));
         when(t.getCategoria()).thenReturn(categoria);
+        when(t.getCentroCusto()).thenReturn("RECEITA".equals(tipo) ? "Receita" : "Administrativo");
         when(t.getDescricao()).thenReturn("Lançamento " + id);
         return t;
     }
 
     void dados(FinancialTransaction... ts) {
         when(transactions.findByClienteIdAndDataBetweenOrderByDataAsc(anyLong(), any(), any())).thenReturn(List.of(ts));
+    }
+
+    @Test
+    void excluiReceitasSemCentroEAplicacoesNosDoisPeriodos() {
+        var semCentro = tx(1, "2026-10-10", "RECEITA", "900", "A");
+        when(semCentro.getCentroCusto()).thenReturn(null);
+        var aplicacao = tx(2, "2026-09-10", "RECEITA", "700", "A");
+        when(aplicacao.getCentroCusto()).thenReturn("Aplicacao");
+        dados(semCentro, aplicacao, tx(3,"2026-10-10","RECEITA","200","A"),
+                tx(4,"2026-09-10","RECEITA","100","A"),
+                tx(5,"2026-10-10","DESPESA","50","A"));
+        var r = service.consultar(null, null, null);
+        assertEquals(new BigDecimal("200"), r.indicadores().receita());
+        assertEquals(new BigDecimal("100"), r.indicadores().receitaMesAnterior());
+        assertEquals(new BigDecimal("150"), r.indicadores().resultado());
+        assertEquals(2, r.itens().size());
+        assertEquals(new BigDecimal("200"), r.meses().get(0).receita());
     }
 
     @Test

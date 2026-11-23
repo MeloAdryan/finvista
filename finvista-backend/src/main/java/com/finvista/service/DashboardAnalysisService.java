@@ -83,7 +83,8 @@ public class DashboardAnalysisService {
         int receitasAtual = 0, despesasAtual = 0, receitasAntes = 0, despesasAntes = 0;
         for (FinancialTransaction t : registros) {
             List<ExpenseAllocationService.Parte> selecionadas = partes.getOrDefault(t, List.of()).stream()
-                    .filter(p -> filtro == null || p.categoria().equalsIgnoreCase(filtro)).toList();
+                    .filter(p -> filtro == null || p.categoria().equalsIgnoreCase(filtro))
+                    .filter(p -> RevenueIndicatorPolicy.incluir(tipo(t), p.centroCusto())).toList();
             if (selecionadas.isEmpty()) {
                 continue;
             }

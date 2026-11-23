@@ -1,7 +1,7 @@
 package com.finvista.controller;
 
 import com.finvista.dto.DashboardResponse;
-import com.finvista.service.DashboardService;
+import com.finvista.service.DashboardAnalysisService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/dashboard")
 public class DashboardController {
 
-    private final DashboardService dashboardService;
+    private final DashboardAnalysisService dashboardService;
 
     public DashboardController(
-            DashboardService dashboardService
+            DashboardAnalysisService dashboardService
     ) {
         this.dashboardService
                 = dashboardService;
@@ -21,6 +21,6 @@ public class DashboardController {
 
     @GetMapping
     public DashboardResponse getDashboard() {
-        return dashboardService.obterDashboard();
+        return dashboardService.consultar(null, null, null).indicadores();
     }
 }

@@ -1,5 +1,8 @@
 import FinancialRecordDialog from "./FinancialRecordDialog";
-import { selectionCaption, selectionParams } from "../services/financialViewService";
+import {
+  selectionCaption,
+  selectionParams,
+} from "../services/financialViewService";
 import { FinancialViewContext } from "../contexts/financialViewContext";
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -56,15 +59,19 @@ export default function DashboardFilteredDetail({
       </header>
       <p>
         {dataBR(analise.inicio)} até {dataBR(analise.fim)} ·{" "}
-        {analise.categoria ?? selectionCaption(filter?.categorias,"Todas as categorias")}
+        {analise.categoria ??
+          selectionCaption(filter?.categorias, "Todas as categorias")}
       </p>
       <p>
         <strong>Total: {brl(total)}</strong> · {itens.length} lançamentos
       </p>
       <p>
         O valor selecionado segue o critério e o período dos gráficos e soma
-        apenas os rateios das categorias selecionadas. O valor integral corresponde
-        ao mesmo lançamento no critério aplicado, antes do filtro de categoria.
+        apenas os rateios das categorias selecionadas. O valor integral
+        corresponde ao mesmo lançamento no critério aplicado, antes do filtro de
+        categoria.
+        {tipo === "RECEITA" &&
+          " A receita selecionada inclui somente rateios do centro de custo Receita."}
       </p>
       <button
         type="button"
@@ -122,6 +129,9 @@ export default function DashboardFilteredDetail({
                             periodo: "PERSONALIZADO",
                             situacao: filter.situacao,
                             ...selectionParams(filter),
+                            ...(tipo === "RECEITA"
+                              ? { centro: "Receita" }
+                              : {}),
                             inicio: analise.inicio,
                             fim: analise.fim,
                             categoria: analise.categoria ?? "",

@@ -180,7 +180,7 @@ public class FinancialViewService {
         var vinculadas = usuarioId == null ? clientes.listarEmpresasVinculadas()
                 : clientes.listarEmpresasDoCliente(usuarioId);
         var empresas = vinculadas.stream()
-                .map(c -> new EmpresaTotal(c.id(), c.nome(), consultarEmpresa(filtro, c.id(), false).totais()))
+                .map(c -> new EmpresaTotal(c.id(), c.nome(), totalIndicadores(consultarEmpresa(filtro, c.id(), false).linhas())))
                 .toList();
         var receitas = empresas.stream().map(e -> e.totais().receita()).reduce(BigDecimal.ZERO, BigDecimal::add);
         var despesas = empresas.stream().map(e -> e.totais().despesa()).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -476,6 +476,11 @@ public class FinancialViewService {
     static Limite limite(Long id, String nome, LocalDate a, LocalDate b, BigDecimal limite, List<Linha> linhas, String cat, String centro, Faixa faixa) {
         BigDecimal consumo = linhas.stream().filter(l -> "DESPESA".equals(l.tipo()) && !l.data().isBefore(a) && !l.data().isAfter(b) && filtro(cat, l.categoria()) && filtro(centro, l.centro())).map(Linha::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Limite(id, nome, a, b, limite, consumo, limite.signum() > 0 ? consumo.multiply(new BigDecimal("100")).divide(limite, 2, RoundingMode.HALF_UP) : null, faixa.inicio().isAfter(a) || faixa.fim().isBefore(b));
+    }
+
+    public static Total totalIndicadores(List<Linha> linhas) {
+        return total(linhas.stream()
+                .filter(l -> RevenueIndicatorPolicy.incluir(l.tipo(), l.centro())).toList());
     }
 
     public static Total total(List<Linha> linhas) {

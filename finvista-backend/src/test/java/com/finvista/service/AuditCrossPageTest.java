@@ -10,9 +10,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-/**
- * Probes isolated from the project and production database.
- */
 class AuditCrossPageTest {
 
     final FinancialTransactionRepository tx = mock(FinancialTransactionRepository.class);
@@ -34,6 +31,7 @@ class AuditCrossPageTest {
         when(ref.obterMesReferencia()).thenReturn(YearMonth.of(2026, 10));
         org.springframework.test.util.ReflectionTestUtils.setField(expense, "id", 1L);
         org.springframework.test.util.ReflectionTestUtils.setField(income, "id", 2L);
+        income.setCentroCusto("Receita");
         income.setValorRealizado(new BigDecimal("50.00"));
         income.setValorAberto(new BigDecimal("150.00"));
         expense.setValorAberto(BigDecimal.ZERO);
@@ -76,6 +74,19 @@ class AuditCrossPageTest {
         assertEquals(e.total(), new FinancialDetailService(tx, ctx, ref).consultar("DESPESA", YearMonth.of(2026, 10), 0, 10).total());
         assertEquals(new BigDecimal("50.00"), d.meses().get(0).recebimentos().recebido());
         assertEquals(new BigDecimal("150.00"), d.meses().get(0).recebimentos().emAberto());
+    }
+
+    @Test
+    void receitaSemCentroFicaForaDoIndicadorMasPermaneceNaConsultaBruta() {
+        income.setCentroCusto(null);
+        var d = new DashboardAnalysisService(tx, ctx, ref, split).consultar(start, end, null);
+        assertEquals(0, d.indicadores().receita().signum());
+        assertEquals(0, d.meses().get(0).recebimentos().recebido().signum());
+        assertEquals(0, d.meses().get(0).recebimentos().emAberto().signum());
+        assertEquals(new BigDecimal("100.00"), d.indicadores().despesa());
+        assertTrue(d.itens().stream().noneMatch(i -> "RECEITA".equals(i.tipo())));
+        var bruto = new FinancialTransactionAggregationService(tx, ctx).obterResumoMensal(start, end);
+        assertEquals(new BigDecimal("200.00"), bruto.get(0).receita());
     }
 
     @Test

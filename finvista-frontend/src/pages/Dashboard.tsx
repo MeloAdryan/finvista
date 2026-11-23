@@ -1,4 +1,4 @@
-import { viewRange } from "../services/financialViewService";
+import { selectionCaption, viewRange } from "../services/financialViewService";
 import { useContext } from "react";
 import {
   FinancialViewContext,
@@ -320,8 +320,15 @@ function Dashboard() {
     <div id="dashboard" className="dashboard executive-dashboard">
       <p className="df-applied" aria-live="polite">
         Aplicado: {dataBR(analise.inicio)} até {dataBR(analise.fim)} ·{" "}
-        {analise.categoria ?? "Todas as categorias"}. Comparação:{" "}
-        {dataBR(analise.inicioAnterior)} até {dataBR(analise.fimAnterior)}.
+        {analise.categoria ??
+          selectionCaption(viewFilter?.categorias, "Todas as categorias")}
+        . Comparação: {dataBR(analise.inicioAnterior)} até{" "}
+        {dataBR(analise.fimAnterior)}.
+      </p>
+      <p className="df-note">
+        Receita: somente valores vinculados ao centro de custo “Receita”,
+        conforme o critério de data selecionado. Recebimentos de outros centros
+        ou sem centro continuam disponíveis no fluxo de caixa.
       </p>
       <details className="ev-coverage">
         <summary>Cobertura e registros do período · Ver detalhes</summary>
