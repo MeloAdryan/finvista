@@ -71,7 +71,7 @@ export default function DashboardFilteredDetail({
         corresponde ao mesmo lançamento no critério aplicado, antes do filtro de
         categoria.
         {tipo === "RECEITA" &&
-          " A receita selecionada inclui somente rateios do centro de custo Receita."}
+          " A receita selecionada inclui somente rateios do centros operacionais configurados para esta empresa."}
       </p>
       <button
         type="button"
@@ -129,9 +129,7 @@ export default function DashboardFilteredDetail({
                             periodo: "PERSONALIZADO",
                             situacao: filter.situacao,
                             ...selectionParams(filter),
-                            ...(tipo === "RECEITA"
-                              ? { centro: "Receita" }
-                              : {}),
+                            ...(tipo === "RECEITA" ? { centrosJson: JSON.stringify(i.centros ?? []) } : {}),
                             inicio: analise.inicio,
                             fim: analise.fim,
                             categoria: analise.categoria ?? "",

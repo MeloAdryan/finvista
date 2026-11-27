@@ -17,6 +17,8 @@ import java.util.stream.Collectors;
 @Service
 public class DashboardAnalysisService {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private RevenueCenterService revenueCenters;
     private final FinancialTransactionRepository repository;
     private final ClienteContextService contexto;
     private final FinancialReferenceService referencia;
@@ -58,6 +60,8 @@ public class DashboardAnalysisService {
             inicioAnterior = inicio.minusDays(dias);
         }
         Long clienteId = contexto.getClienteAtualId();
+        var regra=revenueCenters==null ? new RevenueCenterService.Resumo(clienteId,"Empresa",true,List.of("Receita"),null)
+                : revenueCenters.resolver(clienteId);
         LocalDate primeiro = inicio, ultimo = fim, limiteAnterior = inicioAnterior;
         List<FinancialTransaction> registros = repository.findByClienteIdAndDataBetweenOrderByDataAsc(clienteId, inicioAnterior, fim)
                 .stream().filter(t -> FinancialStatusPolicy.ativo(t) && t.getData() != null && !t.getData().isBefore(limiteAnterior) && !t.getData().isAfter(ultimo)
@@ -84,7 +88,7 @@ public class DashboardAnalysisService {
         for (FinancialTransaction t : registros) {
             List<ExpenseAllocationService.Parte> selecionadas = partes.getOrDefault(t, List.of()).stream()
                     .filter(p -> filtro == null || p.categoria().equalsIgnoreCase(filtro))
-                    .filter(p -> RevenueIndicatorPolicy.incluir(tipo(t), p.centroCusto())).toList();
+                    .filter(p -> RevenueIndicatorPolicy.incluir(tipo(t), p.centroCusto(),regra.centros())).toList();
             if (selecionadas.isEmpty()) {
                 continue;
             }
@@ -136,7 +140,7 @@ public class DashboardAnalysisService {
         List<Mes> meses = mensal.entrySet().stream().map(e -> new Mes(e.getKey().toString(), e.getValue()[0], e.getValue()[1], e.getValue()[0].subtract(e.getValue()[1]), e.getKey().equals(YearMonth.from(hoje)), recebimentos.get(e.getKey()).resumo())).toList();
         List<Variacao> mudancas = variacoes.entrySet().stream().map(e -> new Variacao(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[1].subtract(e.getValue()[0])))
                 .filter(v -> v.diferenca().signum() != 0).sorted(Comparator.comparing((Variacao v) -> v.diferenca().abs()).reversed()).toList();
-        return new DashboardAnalysisResponse(clienteId, inicio, fim, inicioAnterior, fimAnterior, hoje, filtro, indicadores, List.copyOf(categorias), meses, mudancas, List.copyOf(itens), new Registros(receitasAtual, despesasAtual, receitasAntes, despesasAntes));
+        return new DashboardAnalysisResponse(clienteId, inicio, fim, inicioAnterior, fimAnterior, hoje, filtro, indicadores, List.copyOf(categorias), meses, mudancas, List.copyOf(itens), new Registros(receitasAtual, despesasAtual, receitasAntes, despesasAntes),List.of(regra));
     }
 
     private String tipo(FinancialTransaction t) {

@@ -35,6 +35,11 @@ class FinancialViewAccessTest {
         }
 
         @Bean
+        com.finvista.service.RevenueCenterService revenueCenterService() {
+            return mock(com.finvista.service.RevenueCenterService.class);
+        }
+
+        @Bean
         ClienteService clienteService() {
             return mock(ClienteService.class);
         }

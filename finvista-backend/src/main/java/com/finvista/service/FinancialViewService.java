@@ -68,7 +68,15 @@ public class FinancialViewService {
     public record Linha(Long id, String documento, String descricao, String tipo, LocalDate data,
             LocalDate competencia, LocalDate vencimento, String categoria, String centro, BigDecimal valor,
             BigDecimal principalOriginal, BigDecimal principalRealizado, BigDecimal principalAberto,
-            BigDecimal liquidoRealizado, BigDecimal liquidoAberto, String movimentoId, String contaId) {
+            BigDecimal liquidoRealizado, BigDecimal liquidoAberto, String movimentoId, String contaId, Boolean receitaIndicador) {
+
+        public Linha(Long id,String documento,String descricao,String tipo,LocalDate data,LocalDate competencia,
+                LocalDate vencimento,String categoria,String centro,BigDecimal valor,BigDecimal principalOriginal,
+                BigDecimal principalRealizado,BigDecimal principalAberto,BigDecimal liquidoRealizado,
+                BigDecimal liquidoAberto,String movimentoId,String contaId) {
+            this(id,documento,descricao,tipo,data,competencia,vencimento,categoria,centro,valor,
+                    principalOriginal,principalRealizado,principalAberto,liquidoRealizado,liquidoAberto,movimentoId,contaId,null);
+        }
 
         public Linha(Long id, String documento, String descricao, String tipo, LocalDate data, LocalDate competencia,
                 LocalDate vencimento, String categoria, String centro, BigDecimal valor, BigDecimal principalOriginal,
@@ -98,13 +106,37 @@ public class FinancialViewService {
     public record Resposta(Long clienteId, Filtro filtro, Faixa intervalo, LocalDate hoje,
             Total totais, List<Serie> serie, List<Linha> linhas, Map<String, Integer> exclusoes,
             List<String> categorias, List<String> centros, List<Limite> metas, List<Limite> orcamentos,
-            String baseValor, String aviso) {}
+            String baseValor, String aviso,List<RevenueCenterService.Resumo> regrasReceita) {
+        public Resposta(Long clienteId,Filtro filtro,Faixa intervalo,LocalDate hoje,Total totais,List<Serie> serie,
+                List<Linha> linhas,Map<String,Integer> exclusoes,List<String> categorias,List<String> centros,
+                List<Limite> metas,List<Limite> orcamentos,String baseValor,String aviso) {
+            this(clienteId,filtro,intervalo,hoje,totais,serie,linhas,exclusoes,categorias,centros,metas,orcamentos,baseValor,aviso,List.of());
+        }
+    }
 
     private record Movimento(FinancialTransaction origem, LocalDate data, BigDecimal principal, BigDecimal valor, String movimentoId, String contaId) {
 
         Movimento(FinancialTransaction origem, LocalDate data, BigDecimal principal, BigDecimal valor) {
             this(origem, data, principal, valor, null, null);
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private RevenueCenterService revenueCenters;
+
+    private RevenueCenterService.Resumo regraReceita(Long cliente) {
+        // Construtores unitarios antigos nao utilizam injecao Spring.
+        return revenueCenters==null ? new RevenueCenterService.Resumo(cliente,"Empresa",true,List.of("Receita"),null)
+                : revenueCenters.resolver(cliente);
+    }
+    private Resposta classificarReceitas(Resposta r,Long cliente) {
+        var regra=regraReceita(cliente);
+        var linhas=r.linhas().stream().map(l->new Linha(l.id(),l.documento(),l.descricao(),l.tipo(),l.data(),
+                l.competencia(),l.vencimento(),l.categoria(),l.centro(),l.valor(),l.principalOriginal(),l.principalRealizado(),
+                l.principalAberto(),l.liquidoRealizado(),l.liquidoAberto(),l.movimentoId(),l.contaId(),
+                RevenueIndicatorPolicy.incluir(l.tipo(),l.centro(),regra.centros()))).toList();
+        return new Resposta(r.clienteId(),r.filtro(),r.intervalo(),r.hoje(),r.totais(),r.serie(),linhas,r.exclusoes(),
+                r.categorias(),r.centros(),r.metas(),r.orcamentos(),r.baseValor(),r.aviso(),List.of(regra));
     }
 
     private final FinancialTransactionRepository transactions;
@@ -168,7 +200,9 @@ public class FinancialViewService {
 
     public record EmpresaTotal(Long id, String nome, Total totais) {}
 
-    public record Consolidado(Faixa intervalo, Total totais, List<EmpresaTotal> empresas) {}
+    public record Consolidado(Faixa intervalo, Total totais, List<EmpresaTotal> empresas,List<RevenueCenterService.Resumo> regrasReceita) {
+        public Consolidado(Faixa intervalo,Total totais,List<EmpresaTotal> empresas) {this(intervalo,totais,empresas,List.of());}
+    }
 
     @Transactional(readOnly = true)
     public Consolidado consolidar(Filtro filtro, com.finvista.service.ClienteService clientes) {
@@ -185,7 +219,7 @@ public class FinancialViewService {
         var receitas = empresas.stream().map(e -> e.totais().receita()).reduce(BigDecimal.ZERO, BigDecimal::add);
         var despesas = empresas.stream().map(e -> e.totais().despesa()).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Consolidado(new Faixa(filtro.inicio(), filtro.fim()),
-                new Total(receitas, despesas, receitas.subtract(despesas)), empresas);
+                new Total(receitas, despesas, receitas.subtract(despesas)), empresas,empresas.stream().map(e->regraReceita(e.id())).toList());
     }
 
     @Transactional(readOnly = true)
@@ -217,7 +251,7 @@ public class FinancialViewService {
         return new Resposta(null, filtro, faixa, primeira.hoje(), total(linhas),
                 series(linhas, faixa, filtro.periodo()), linhas, exclusoes, categorias, centros,
                 List.of(), List.of(), primeira.baseValor(),
-                "Soma dos registros das empresas vinculadas, sem eliminar operações entre empresas. " + primeira.aviso());
+                "Soma dos registros das empresas vinculadas, sem eliminar operações entre empresas. " + primeira.aviso(),respostas.stream().flatMap(r->r.regrasReceita().stream()).toList());
     }
 
     Resposta consultarEmpresa(Filtro f, Long cliente, boolean incluirLimites) {
@@ -343,9 +377,9 @@ public class FinancialViewService {
                 throw new IllegalStateException("A empresa selecionada mudou.");
             }
         }
-        return new Resposta(cliente, f, faixa, hoje, total(linhas), series(linhas, faixa, f.periodo()), linhas, excluidos, categorias, centros, metas, orcamentos,
+        return classificarReceitas(new Resposta(cliente, f, faixa, hoje, total(linhas), series(linhas, faixa, f.periodo()), linhas, excluidos, categorias, centros, metas, orcamentos,
                 f.criterio() == Criterio.COMPETENCIA ? "PRINCIPAL" : "LIQUIDO",
-                "Cobertura da base importada. Exclusões referem-se à base inteira, antes do recorte. Situação avaliada na data de hoje. Vencimento não comprova pagamento. Ajustes financeiros ficam separados dos rateios originais. Limites não são proporcionalizados; consumo usa a interseção com a vigência. Orçamentos sobrepostos podem compartilhar despesas.");
+                "Cobertura da base importada. Exclusões referem-se à base inteira, antes do recorte. Situação avaliada na data de hoje. Vencimento não comprova pagamento. Ajustes financeiros ficam separados dos rateios originais. Limites não são proporcionalizados; consumo usa a interseção com a vigência. Orçamentos sobrepostos podem compartilhar despesas."),cliente);
     }
 
     /**
@@ -405,8 +439,8 @@ public class FinancialViewService {
                 throw new IllegalStateException("A empresa selecionada mudou.");
             }
         }
-        return new Resposta(cliente, f, range, hoje, total(lines), series(lines, range, f.periodo()), lines, exclusions, categories, centers, goalLimits, budgetLimits, "LIQUIDO",
-                "Fonte exclusiva: extratos confirmados desta empresa. Não soma parcelas ou baixas da API. Data de movimento e valor líquido; transferências e origens não financeiras ficam fora dos indicadores. Cobertura limitada aos arquivos enviados. Rateios não conferidos permanecem sinalizados para revisão. Limites não são proporcionalizados.");
+        return classificarReceitas(new Resposta(cliente, f, range, hoje, total(lines), series(lines, range, f.periodo()), lines, exclusions, categories, centers, goalLimits, budgetLimits, "LIQUIDO",
+                "Fonte exclusiva: extratos confirmados desta empresa. Não soma parcelas ou baixas da API. Data de movimento e valor líquido; transferências e origens não financeiras ficam fora dos indicadores. Cobertura limitada aos arquivos enviados. Rateios não conferidos permanecem sinalizados para revisão. Limites não são proporcionalizados."),cliente);
     }
 
     public static List<BigDecimal> distribuir(BigDecimal valor, BigDecimal original, List<BigDecimal> pesos) {
@@ -480,7 +514,7 @@ public class FinancialViewService {
 
     public static Total totalIndicadores(List<Linha> linhas) {
         return total(linhas.stream()
-                .filter(l -> RevenueIndicatorPolicy.incluir(l.tipo(), l.centro())).toList());
+                .filter(l -> l.receitaIndicador()!=null ? l.receitaIndicador() : RevenueIndicatorPolicy.incluir(l.tipo(), l.centro())).toList());
     }
 
     public static Total total(List<Linha> linhas) {

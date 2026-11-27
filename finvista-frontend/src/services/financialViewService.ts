@@ -27,7 +27,15 @@ export interface ViewFilter {
   categoria: string;
   centro: string;
 }
+export interface RevenueRule {
+  clienteId: number;
+  empresa: string;
+  configurada: boolean;
+  centros: string[];
+  versao: number | null;
+}
 export interface ViewLine {
+  receitaIndicador?: boolean | null;
   movimentoId?: string | null;
   principalOriginal?: number | null;
   principalRealizado?: number | null;
@@ -56,6 +64,7 @@ export interface ViewLimit {
   recorteParcial: boolean;
 }
 export interface FinancialView {
+  regrasReceita: RevenueRule[];
   clienteId: number | null;
   filtro: ViewFilter;
   intervalo: { inicio: string; fim: string };

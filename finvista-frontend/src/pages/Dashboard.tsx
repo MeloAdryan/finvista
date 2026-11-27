@@ -1,5 +1,6 @@
 import { selectionCaption, viewRange } from "../services/financialViewService";
 import { useContext } from "react";
+import RevenueCenterSettings from "../components/RevenueCenterSettings";
 import {
   FinancialViewContext,
   FinancialViewUpdateContext,
@@ -312,6 +313,15 @@ function Dashboard() {
         )
       : "Sem base de receita comparável",
   ];
+  const receitaConfigurada = !!analise.regrasReceita?.length && analise.regrasReceita.every(r => r.configurada);
+  if (!receitaConfigurada) return <div className="dashboard executive-dashboard">
+    <h1>Painel executivo</h1>
+    {!consolidado && <RevenueCenterSettings key={viewFilter?.clienteId ?? analise.clienteId ?? "atual"} clienteId={viewFilter?.clienteId ?? undefined} />}
+    <p role="status">Recebimentos, resultado e margem indisponíveis até configurar os centros de receita
+      {consolidado ? " de todas as empresas. Selecione cada empresa individualmente para configurar." : " desta empresa."}</p>
+    <p>Empresas pendentes: {analise.regrasReceita?.filter(r => !r.configurada).map(r => r.empresa).join(", ") || "confira a atualização do servidor"}.</p>
+    <p>Pagamentos/despesas no recorte: <strong>{formatarMoeda(dados.despesa)}</strong>.</p>
+  </div>;
   const percentualValido =
     dados.receita > 0 &&
     Number.isFinite(dados.margem) &&
@@ -325,11 +335,8 @@ function Dashboard() {
         . Comparação: {dataBR(analise.inicioAnterior)} até{" "}
         {dataBR(analise.fimAnterior)}.
       </p>
-      <p className="df-note">
-        Receita: somente valores vinculados ao centro de custo “Receita”,
-        conforme o critério de data selecionado. Recebimentos de outros centros
-        ou sem centro continuam disponíveis no fluxo de caixa.
-      </p>
+      {!consolidado ? <RevenueCenterSettings key={viewFilter?.clienteId ?? analise.clienteId ?? "atual"} clienteId={viewFilter?.clienteId ?? undefined} /> :
+        <p className="df-note">Receitas conforme os centros configurados em cada empresa, aplicados pelo servidor antes de consolidar.</p>}
       <details className="ev-coverage">
         <summary>Cobertura e registros do período · Ver detalhes</summary>
         <p className="df-note">

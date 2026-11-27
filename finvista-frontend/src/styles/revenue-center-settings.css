@@ -1,0 +1,48 @@
+.rc-settings {
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--border, #98a4af);
+  border-radius: 10px;
+  background: var(--surface, transparent);
+  color: inherit;
+}
+.rc-settings p {
+  margin: 6px 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.rc-settings summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 600;
+}
+.rc-settings fieldset {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+.rc-settings input[type="search"] {
+  display: block;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 8px;
+}
+.rc-options {
+  max-height: 260px;
+  overflow: auto;
+}
+.rc-options label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px;
+}
+.rc-options input {
+  flex-shrink: 0;
+}
+.rc-settings button {
+  min-height: 40px;
+  margin-top: 6px;
+}

@@ -81,6 +81,10 @@ export async function readPagePair(filter: ViewFilter, signal?: AbortSignal) {
       : null;
   if (previous && current.clienteId !== previous.clienteId)
     throw new Error("A empresa mudou. Atualize a página.");
+  if (!Array.isArray(current.regrasReceita) || current.regrasReceita.length === 0)
+    throw new Error("Atualize o servidor para consultar a configuração de receitas por empresa.");
+  if (previous && JSON.stringify(current.regrasReceita) !== JSON.stringify(previous.regrasReceita))
+    throw new Error("A configuração de receitas mudou durante a consulta. Atualize o painel.");
   return { current, previous, range };
 }
 export function monthlyLines(lines: ViewLine[], start: string, end: string) {
@@ -119,6 +123,7 @@ function items(lines: ViewLine[], all: ViewLine[]) {
       valorSelecionado: number;
       valorContabilizadoIntegral: number;
       categorias: string[];
+      centros: string[];
     }
   >();
   for (const line of lines) {
@@ -143,10 +148,12 @@ function items(lines: ViewLine[], all: ViewLine[]) {
             )
             .reduce((s, l) => s + cents(l.valor), 0) / 100,
         categorias: [],
+        centros: [],
       };
       rows.set(key, row);
     }
     row.valorSelecionado += cents(line.valor);
+    if (!row.centros.includes(line.centro)) row.centros.push(line.centro);
     if (!row.categorias.includes(line.categoria))
       row.categorias.push(line.categoria);
   }
@@ -259,6 +266,7 @@ export async function dashboardForFilter(
     priorItems = items(before, previous?.linhas ?? []);
   return {
     clienteId: current.clienteId,
+    regrasReceita: current.regrasReceita,
     inicio: current.intervalo.inicio,
     fim: current.intervalo.fim,
     inicioAnterior: range.inicio,

@@ -450,4 +450,52 @@ class FinancialViewServiceTest {
         assertEquals(1,f.categorias().size());assertTrue(FinancialViewService.correspondeSelecao(null,f.categorias(),"Materiais, escritório"));
         assertFalse(FinancialViewService.correspondeSelecao(null,f.categorias(),"Materiais"));
     }
+    @Test void centroConfiguradoClassificaSoSeuRateioSemAlterarCaixa() {
+        var t=item();t.setTipo("RECEITA");t.setDataCompetencia(LocalDate.of(2026,9,2));
+        when(allocations.dividirDetalhado(7L,List.of(t))).thenReturn(List.of(
+                new ExpenseAllocationService.ParteDetalhada(t,new ExpenseAllocationService.Parte("Serviços","Receitas de Serviços",new BigDecimal("40"))),
+                new ExpenseAllocationService.ParteDetalhada(t,new ExpenseAllocationService.Parte("Serviços","Aplicação",new BigDecimal("60")))));
+        var config=mock(RevenueCenterService.class);
+        when(config.resolver(7L)).thenReturn(new RevenueCenterService.Resumo(7L,"LR Clinic",true,List.of("Receitas de Serviços"),0L));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"revenueCenters",config);
+        var r=service.consultar(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO));
+        assertEquals(0,new BigDecimal("100").compareTo(r.totais().receita()));
+        assertEquals(0,new BigDecimal("40").compareTo(FinancialViewService.totalIndicadores(r.linhas()).receita()));
+        assertEquals(1,r.linhas().stream().filter(l->Boolean.TRUE.equals(l.receitaIndicador())).count());
+        assertTrue(r.regrasReceita().get(0).configurada());
+    }
+    @Test void configuracaoAusenteFicaExplicitaEPreservaMovimentosBrutos() {
+        var t=item();t.setTipo("RECEITA");t.setDataCompetencia(LocalDate.of(2026,9,2));
+        var config=mock(RevenueCenterService.class);
+        when(config.resolver(7L)).thenReturn(new RevenueCenterService.Resumo(7L,"LR Clinic",false,List.of(),null));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"revenueCenters",config);
+        var r=service.consultar(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO));
+        assertFalse(r.regrasReceita().get(0).configurada());
+        assertEquals(new BigDecimal("100"),r.totais().receita());
+        assertEquals(0,FinancialViewService.totalIndicadores(r.linhas()).receita().signum());
+    }
+    @Test void consolidadoAplicaRegraDaEmpresaAntesDeUnirCentrosComMesmoNome() {
+        var a=item();a.setTipo("RECEITA");a.setDataCompetencia(LocalDate.of(2026,9,2));
+        var outro=new FinancialTransaction();
+        org.springframework.test.util.ReflectionTestUtils.setField(outro,"id",22L);
+        outro.setTipo("RECEITA");outro.setDataCompetencia(LocalDate.of(2026,9,3));outro.setValor(new BigDecimal("80"));
+        when(transactions.findByClienteId(8L)).thenReturn(List.of(outro));
+        when(allocations.dividirDetalhado(7L,List.of(a))).thenReturn(List.of(new ExpenseAllocationService.ParteDetalhada(a,
+                new ExpenseAllocationService.Parte("Serviços","Receitas de Serviços",new BigDecimal("100")))));
+        when(allocations.dividirDetalhado(8L,List.of(outro))).thenReturn(List.of(new ExpenseAllocationService.ParteDetalhada(outro,
+                new ExpenseAllocationService.Parte("Serviços","Receitas de Serviços",new BigDecimal("80")))));
+        var config=mock(RevenueCenterService.class);
+        when(config.resolver(7L)).thenReturn(new RevenueCenterService.Resumo(7L,"LR Clinic",true,List.of("Receitas de Serviços"),0L));
+        when(config.resolver(8L)).thenReturn(new RevenueCenterService.Resumo(8L,"Outra empresa",true,List.of("Projeto A"),0L));
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"revenueCenters",config);
+        var clientes=mock(ClienteService.class);
+        when(clientes.listarEmpresasDoCliente(12L)).thenReturn(List.of(
+                new com.finvista.dto.ClienteResponse(7L,"LR Clinic",true,null),
+                new com.finvista.dto.ClienteResponse(8L,"Outra empresa",true,null)));
+        var r=service.consultarConsolidado(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO),clientes,12L);
+        assertEquals(0,new BigDecimal("180").compareTo(r.totais().receita()));
+        assertEquals(0,new BigDecimal("100").compareTo(FinancialViewService.totalIndicadores(r.linhas()).receita()));
+        assertEquals(2,r.regrasReceita().size());
+        assertFalse(r.linhas().stream().filter(l->l.id().equals(22L)).findFirst().orElseThrow().receitaIndicador());
+    }
 }

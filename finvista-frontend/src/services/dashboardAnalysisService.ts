@@ -3,6 +3,7 @@ import type { ViewFilter } from "./financialViewService";
 import { API_URL } from "../config/api";
 import type { DashboardData } from "./dashboardService";
 export interface DashboardAnalysis {
+  regrasReceita?: import("./financialViewService").RevenueRule[];
   registros?: {
     receitasAtual: number;
     despesasAtual: number;
@@ -46,6 +47,7 @@ export interface DashboardAnalysis {
     valorSelecionado: number;
     valorContabilizadoIntegral: number;
     categorias: string[];
+    centros?: string[];
   }[];
 }
 export async function getDashboardAnalysis(
