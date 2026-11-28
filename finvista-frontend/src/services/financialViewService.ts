@@ -28,6 +28,7 @@ export interface ViewFilter {
   centro: string;
 }
 export interface RevenueRule {
+  modo: "AUTOMATICO" | "PERSONALIZADO";
   clienteId: number;
   empresa: string;
   configurada: boolean;

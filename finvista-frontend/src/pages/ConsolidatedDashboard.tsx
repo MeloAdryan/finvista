@@ -52,6 +52,8 @@ export default function ConsolidatedDashboard({
         if (!resposta.ok)
           throw new Error("Não foi possível consultar as empresas.");
         const resultado: Consolidado = await resposta.json();
+        if (!resultado.regrasReceita?.length || resultado.regrasReceita.some(r => !["AUTOMATICO", "PERSONALIZADO"].includes(r.modo)))
+          throw new Error("Servidor ainda não atualizado para as regras automáticas.");
         if (!controlador.signal.aborted) setDados(resultado);
       } catch {
         if (!controlador.signal.aborted)
@@ -78,18 +80,15 @@ export default function ConsolidatedDashboard({
     consulta.criterio === "BAIXA" || consulta.criterio === "BAIXA_EXTRATO";
   const receita = porBaixa ? "Recebimentos" : "Receitas";
   const despesa = porBaixa ? "Pagamentos" : "Despesas";
-  const prontas = !!dados?.regrasReceita?.length && dados.regrasReceita.every(r => r.configurada);
-  const empresaPronta = (id: number) => dados?.regrasReceita?.find(r => r.clienteId === id)?.configurada === true;
 
   return (
     <div className="dashboard fe-page">
       <section className="fe-card">
         <h1>Todas as empresas</h1>
-        {dados && !prontas && <p role="status">Configure os centros de receita nas empresas pendentes, selecionando cada empresa individualmente. Os totais de receita e resultado ficam indisponíveis enquanto a configuração estiver incompleta.</p>}
         <p>
           Visão de consulta das empresas autorizadas. Os totais somam os valores
           registrados em cada empresa, sem eliminação contábil de operações
-          entre empresas. O indicador de receita segue os centros configurados em cada empresa, conforme o critério selecionado.
+          entre empresas. As receitas usam automaticamente os centros válidos de cada empresa, respeitando exceções personalizadas já salvas e o critério selecionado.
         </p>
         <form className="fe-inputs" onSubmit={aplicar}>
           <label>
@@ -157,18 +156,18 @@ export default function ConsolidatedDashboard({
                 {dados.empresas.map(({ id, nome, totais }) => (
                   <tr key={id}>
                     <th scope="row">{nome}</th>
-                    <td>{empresaPronta(id) ? moeda.format(totais.receita) : "Configuração pendente"}</td>
+                    <td>{moeda.format(totais.receita)}</td>
                     <td>{moeda.format(totais.despesa)}</td>
-                    <td>{empresaPronta(id) ? moeda.format(totais.resultado) : "Configuração pendente"}</td>
+                    <td>{moeda.format(totais.resultado)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
-                  <td>{prontas ? moeda.format(dados.totais.receita) : "Indisponível"}</td>
+                  <td>{moeda.format(dados.totais.receita)}</td>
                   <td>{moeda.format(dados.totais.despesa)}</td>
-                  <td>{prontas ? moeda.format(dados.totais.resultado) : "Indisponível"}</td>
+                  <td>{moeda.format(dados.totais.resultado)}</td>
                 </tr>
               </tfoot>
             </table>

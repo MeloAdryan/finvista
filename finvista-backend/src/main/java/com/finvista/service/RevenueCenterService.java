@@ -10,9 +10,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 @Service
 public class RevenueCenterService {
-    public record Resumo(Long clienteId,String empresa,boolean configurada,List<String> centros,Long versao) {}
+    public record Resumo(Long clienteId,String empresa,boolean configurada,List<String> centros,Long versao,String modo) {
+        public Resumo(Long clienteId,String empresa,boolean configurada,List<String> centros,Long versao) {
+            this(clienteId,empresa,configurada,centros,versao,"PERSONALIZADO");
+        }
+    }
     public record Tela(Resumo regra,List<String> disponiveis,boolean podeEditar) {}
-    public record Alteracao(Long clienteId,Long versao,List<String> centros) {}
+    public record Alteracao(Long clienteId,Long versao,List<String> centros,boolean automatico) {
+        public Alteracao(Long clienteId,Long versao,List<String> centros) {this(clienteId,versao,centros,false);}
+    }
     private final RevenueCenterConfigurationRepository repository;
     private final ClienteRepository clientes;
     private final ClienteContextService context;
@@ -26,7 +32,7 @@ public class RevenueCenterService {
     public Resumo resolver(Long cliente) {
         var nome=clientes.findById(cliente).map(c->c.getNome()).orElse("Empresa");
         var row=repository.findById(cliente).orElse(null);
-        if(row==null) return new Resumo(cliente,nome,false,List.of(),null);
+        if(row==null) return new Resumo(cliente,nome,true,List.of(),null,"AUTOMATICO");
         try {
             var node=json.readTree(row.centrosJson);
             if(node==null || !node.isArray() || node.isEmpty() || node.size()>200) throw new IllegalArgumentException();
@@ -60,6 +66,15 @@ public class RevenueCenterService {
         var regra=resolver(cliente);
         if(!Objects.equals(regra.versao(),pedido.versao()))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Configuracao alterada por outro usuario. Atualize a pagina.");
+        if(pedido.automatico()) {
+            var atual=repository.findById(cliente).orElse(null);
+            if(atual!=null) {
+                if(!Objects.equals(atual.versao,pedido.versao())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Configuracao alterada. Atualize a pagina.");
+                repository.delete(atual);
+                repository.flush();
+            }
+            return atual();
+        }
         if(pedido.centros()==null || pedido.centros().isEmpty() || pedido.centros().size()>200)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Selecione pelo menos um centro operacional e no maximo 200.");
         Map<String,String> disponiveis=new HashMap<>();

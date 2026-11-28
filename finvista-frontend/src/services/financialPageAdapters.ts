@@ -1,6 +1,7 @@
 import { revenueIndicatorLines } from "./revenueIndicatorPolicy";
 import {
   getFinancialView,
+  viewRange,
   matchesSelection,
   selectionCaption,
   type FinancialView,
@@ -73,19 +74,82 @@ async function read(filter: ViewFilter, signal?: AbortSignal) {
   );
 }
 export async function readPagePair(filter: ViewFilter, signal?: AbortSignal) {
-  const current = await read(filter, signal);
-  const range = previousRange(current.intervalo.inicio, current.intervalo.fim);
-  const previous =
-    Number(range.inicio.slice(0, 4)) >= 1900
-      ? await read({ ...filter, periodo: "PERSONALIZADO", ...range }, signal)
-      : null;
-  if (previous && current.clienteId !== previous.clienteId)
-    throw new Error("A empresa mudou. Atualize a página.");
-  if (!Array.isArray(current.regrasReceita) || current.regrasReceita.length === 0)
-    throw new Error("Atualize o servidor para consultar a configuração de receitas por empresa.");
-  if (previous && JSON.stringify(current.regrasReceita) !== JSON.stringify(previous.regrasReceita))
-    throw new Error("A configuração de receitas mudou durante a consulta. Atualize o painel.");
-  return { current, previous, range };
+  const controller = new AbortController();
+  const onAbort = () => controller.abort(signal?.reason);
+  if (signal?.aborted) onAbort();
+  else signal?.addEventListener("abort", onAbort, { once: true });
+  try {
+    let current: FinancialView;
+    let previous: FinancialView | null;
+    let range: ReturnType<typeof previousRange>;
+    const expected = viewRange(filter);
+    if (expected) {
+      range = previousRange(expected.inicio, expected.fim);
+      [current, previous] = await Promise.all([
+        read(filter, controller.signal),
+        Number(range.inicio.slice(0, 4)) >= 1900
+          ? read(
+              { ...filter, periodo: "PERSONALIZADO", ...range },
+              controller.signal,
+            )
+          : Promise.resolve(null),
+      ]);
+    } else {
+      // Em TODOS, o intervalo depende dos registros devolvidos pelo servidor.
+      current = await read(filter, controller.signal);
+      range = previousRange(current.intervalo.inicio, current.intervalo.fim);
+      previous =
+        Number(range.inicio.slice(0, 4)) >= 1900
+          ? await read(
+              { ...filter, periodo: "PERSONALIZADO", ...range },
+              controller.signal,
+            )
+          : null;
+    }
+    if (previous && current.clienteId !== previous.clienteId)
+      throw new Error("A empresa mudou. Atualize a página.");
+    if (
+      !Array.isArray(current.regrasReceita) ||
+      current.regrasReceita.length === 0
+    )
+      throw new Error(
+        "Atualize o servidor para consultar a configuração de receitas por empresa.",
+      );
+    const proof = (rules: typeof current.regrasReceita) => {
+      if (
+        rules.some((r) => r.modo !== "AUTOMATICO" && r.modo !== "PERSONALIZADO")
+      )
+        throw new Error(
+          "Atualize o servidor para consultar as regras automáticas de receita.",
+        );
+      return JSON.stringify(
+        rules
+          .map((r) => ({
+            clienteId: r.clienteId,
+            modo: r.modo,
+            versao: r.versao,
+            centros:
+              r.modo === "AUTOMATICO"
+                ? []
+                : r.centros
+                    .map((c) => c.normalize("NFKC").trim().toLowerCase())
+                    .sort(),
+          }))
+          .sort((a, b) => a.clienteId - b.clienteId),
+      );
+    };
+    const currentProof = proof(current.regrasReceita);
+    if (previous && currentProof !== proof(previous.regrasReceita))
+      throw new Error(
+        "A configuração de receitas mudou durante a consulta. Atualize o painel.",
+      );
+    return { current, previous, range };
+  } catch (error) {
+    controller.abort();
+    throw error;
+  } finally {
+    signal?.removeEventListener("abort", onAbort);
+  }
 }
 export function monthlyLines(lines: ViewLine[], start: string, end: string) {
   const rows = new Map<
@@ -111,7 +175,25 @@ export function monthlyLines(lines: ViewLine[], start: string, end: string) {
     resultado: (r.receita - r.despesa) / 100,
   }));
 }
+function movementIdentity(line: ViewLine) {
+  return JSON.stringify([
+    line.id,
+    typeof line.documento,
+    line.documento,
+    typeof line.movimentoId,
+    line.movimentoId,
+    line.data,
+  ]);
+}
 function items(lines: ViewLine[], all: ViewLine[]) {
+  const integralByMovement = new Map<string, number>();
+  for (const line of all) {
+    const identity = movementIdentity(line);
+    integralByMovement.set(
+      identity,
+      (integralByMovement.get(identity) ?? 0) + cents(line.valor),
+    );
+  }
   const rows = new Map<
     string,
     {
@@ -138,15 +220,7 @@ function items(lines: ViewLine[], all: ViewLine[]) {
         tipo: line.tipo,
         valorSelecionado: 0,
         valorContabilizadoIntegral:
-          all
-            .filter(
-              (l) =>
-                l.id === line.id &&
-                l.documento === line.documento &&
-                l.movimentoId === line.movimentoId &&
-                l.data === line.data,
-            )
-            .reduce((s, l) => s + cents(l.valor), 0) / 100,
+          (integralByMovement.get(movementIdentity(line)) ?? 0) / 100,
         categorias: [],
         centros: [],
       };
@@ -225,20 +299,25 @@ function groups(
   before: ViewLine[],
   field: "categoria" | "centro",
 ): ExpenseRow[] {
-  const names = new Set(
-    [...now, ...before]
-      .filter((l) => l.tipo === "DESPESA")
-      .map((l) => l[field]),
-  );
-  return [...names].map((nome) => {
-    const atual = sum(
-        now.filter((l) => l[field] === nome),
-        "DESPESA",
-      ),
-      anterior = sum(
-        before.filter((l) => l[field] === nome),
-        "DESPESA",
-      );
+  const totals = new Map<string, { current: number; previous: number }>();
+  for (const [lines, period] of [
+    [now, "current"],
+    [before, "previous"],
+  ] as const) {
+    for (const line of lines) {
+      if (line.tipo !== "DESPESA") continue;
+      const key = line[field];
+      let row = totals.get(key);
+      if (!row) {
+        row = { current: 0, previous: 0 };
+        totals.set(key, row);
+      }
+      row[period] += cents(line.valor);
+    }
+  }
+  return [...totals].map(([nome, values]) => {
+    const atual = values.current / 100,
+      anterior = values.previous / 100;
     return {
       nome,
       atual,

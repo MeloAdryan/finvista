@@ -134,7 +134,7 @@ public class FinancialViewService {
         var linhas=r.linhas().stream().map(l->new Linha(l.id(),l.documento(),l.descricao(),l.tipo(),l.data(),
                 l.competencia(),l.vencimento(),l.categoria(),l.centro(),l.valor(),l.principalOriginal(),l.principalRealizado(),
                 l.principalAberto(),l.liquidoRealizado(),l.liquidoAberto(),l.movimentoId(),l.contaId(),
-                RevenueIndicatorPolicy.incluir(l.tipo(),l.centro(),regra.centros()))).toList();
+                RevenueIndicatorPolicy.incluir(l.tipo(),l.centro(),regra))).toList();
         return new Resposta(r.clienteId(),r.filtro(),r.intervalo(),r.hoje(),r.totais(),r.serie(),linhas,r.exclusoes(),
                 r.categorias(),r.centros(),r.metas(),r.orcamentos(),r.baseValor(),r.aviso(),List.of(regra));
     }

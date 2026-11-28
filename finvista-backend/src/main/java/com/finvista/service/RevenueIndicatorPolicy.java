@@ -15,6 +15,11 @@ public final class RevenueIndicatorPolicy {
         return !Set.of("","sem centro","sem centro de custo","centro a revisar").contains(key)
                 && !NAO_OPERACIONAL.matcher(key).find();
     }
+    public static boolean incluir(String tipo,String centro,RevenueCenterService.Resumo regra) {
+        if("AUTOMATICO".equals(regra.modo()))
+            return !"RECEITA".equalsIgnoreCase(tipo==null?"":tipo.trim()) || permitido(centro);
+        return incluir(tipo,centro,regra.centros());
+    }
     public static boolean incluir(String tipo,String centro,List<String> centros) {
         return !"RECEITA".equalsIgnoreCase(tipo==null?"":tipo.trim())
                 || (permitido(centro) && centros!=null && centros.stream().anyMatch(c->chave(c).equals(chave(centro))));

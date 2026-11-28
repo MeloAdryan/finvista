@@ -464,15 +464,16 @@ class FinancialViewServiceTest {
         assertEquals(1,r.linhas().stream().filter(l->Boolean.TRUE.equals(l.receitaIndicador())).count());
         assertTrue(r.regrasReceita().get(0).configurada());
     }
-    @Test void configuracaoAusenteFicaExplicitaEPreservaMovimentosBrutos() {
+    @Test void modoAutomaticoMostraReceitasSemExigirConfiguracao() {
         var t=item();t.setTipo("RECEITA");t.setDataCompetencia(LocalDate.of(2026,9,2));
         var config=mock(RevenueCenterService.class);
-        when(config.resolver(7L)).thenReturn(new RevenueCenterService.Resumo(7L,"LR Clinic",false,List.of(),null));
+        when(config.resolver(7L)).thenReturn(new RevenueCenterService.Resumo(7L,"LR Clinic",true,List.of(),null,"AUTOMATICO"));
         org.springframework.test.util.ReflectionTestUtils.setField(service,"revenueCenters",config);
         var r=service.consultar(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO));
-        assertFalse(r.regrasReceita().get(0).configurada());
+        assertTrue(r.regrasReceita().get(0).configurada());
+        assertEquals("AUTOMATICO",r.regrasReceita().get(0).modo());
         assertEquals(new BigDecimal("100"),r.totais().receita());
-        assertEquals(0,FinancialViewService.totalIndicadores(r.linhas()).receita().signum());
+        assertEquals(0,new BigDecimal("100").compareTo(FinancialViewService.totalIndicadores(r.linhas()).receita()));
     }
     @Test void consolidadoAplicaRegraDaEmpresaAntesDeUnirCentrosComMesmoNome() {
         var a=item();a.setTipo("RECEITA");a.setDataCompetencia(LocalDate.of(2026,9,2));

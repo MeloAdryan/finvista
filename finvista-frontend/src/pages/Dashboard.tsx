@@ -313,15 +313,6 @@ function Dashboard() {
         )
       : "Sem base de receita comparável",
   ];
-  const receitaConfigurada = !!analise.regrasReceita?.length && analise.regrasReceita.every(r => r.configurada);
-  if (!receitaConfigurada) return <div className="dashboard executive-dashboard">
-    <h1>Painel executivo</h1>
-    {!consolidado && <RevenueCenterSettings key={viewFilter?.clienteId ?? analise.clienteId ?? "atual"} clienteId={viewFilter?.clienteId ?? undefined} />}
-    <p role="status">Recebimentos, resultado e margem indisponíveis até configurar os centros de receita
-      {consolidado ? " de todas as empresas. Selecione cada empresa individualmente para configurar." : " desta empresa."}</p>
-    <p>Empresas pendentes: {analise.regrasReceita?.filter(r => !r.configurada).map(r => r.empresa).join(", ") || "confira a atualização do servidor"}.</p>
-    <p>Pagamentos/despesas no recorte: <strong>{formatarMoeda(dados.despesa)}</strong>.</p>
-  </div>;
   const percentualValido =
     dados.receita > 0 &&
     Number.isFinite(dados.margem) &&
@@ -335,8 +326,6 @@ function Dashboard() {
         . Comparação: {dataBR(analise.inicioAnterior)} até{" "}
         {dataBR(analise.fimAnterior)}.
       </p>
-      {!consolidado ? <RevenueCenterSettings key={viewFilter?.clienteId ?? analise.clienteId ?? "atual"} clienteId={viewFilter?.clienteId ?? undefined} /> :
-        <p className="df-note">Receitas conforme os centros configurados em cada empresa, aplicados pelo servidor antes de consolidar.</p>}
       <details className="ev-coverage">
         <summary>Cobertura e registros do período · Ver detalhes</summary>
         <p className="df-note">
@@ -360,6 +349,18 @@ function Dashboard() {
           própria.
         </p>
       </details>
+      {!consolidado ? (
+        <RevenueCenterSettings
+          key={`${viewFilter?.clienteId ?? analise.clienteId ?? "atual"}:${JSON.stringify(analise.regrasReceita)}`}
+          clienteId={viewFilter?.clienteId ?? undefined}
+        />
+      ) : (
+        <p className="df-note">
+          Receitas com centro válido, conforme a regra automática ou a exceção
+          opcional de cada empresa.
+        </p>
+      )}
+
       {erro && (
         <p role="alert" className="df-error">
           {erro}
@@ -384,7 +385,7 @@ function Dashboard() {
           <strong>{formatarMoeda(dados.receita)}</strong>
           <p>
             {analise.registros?.receitasAtual === 0
-              ? "Sem registros no recorte"
+              ? "Sem receitas elegíveis no recorte"
               : caixa
                 ? "Entradas financeiras do recorte"
                 : "Receitas do recorte"}

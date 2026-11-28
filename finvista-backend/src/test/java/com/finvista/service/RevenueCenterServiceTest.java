@@ -23,9 +23,9 @@ class RevenueCenterServiceTest {
         when(repo.saveAndFlush(any())).thenAnswer(i->{RevenueCenterConfiguration r=i.getArgument(0);r.versao=r.versao==null?0:r.versao+1;rows.put(r.clienteId,r);return r;});
     }
     void regra(long id,String json,long versao) {var r=new RevenueCenterConfiguration();r.clienteId=id;r.centrosJson=json;r.versao=versao;rows.put(id,r);}
-    @Test void ausenteNaoEReceitaZeroConfirmadaNemHerdaOutraEmpresa() {
+    @Test void empresaSemExcecaoFuncionaAutomaticamenteSemHerdarOutraEmpresa() {
         regra(2,"[\"Receitas de Serviços\"]",0);
-        var r=service.atual();assertFalse(r.regra().configurada());assertEquals(List.of(),r.regra().centros());
+        var r=service.atual();assertTrue(r.regra().configurada());assertEquals("AUTOMATICO",r.regra().modo());assertEquals(List.of(),r.regra().centros());
         assertEquals(List.of("Consultoria","Receitas de Serviços"),r.disponiveis());
     }
     @Test void administradorSalvaCentrosDaEmpresaAtualEDeduplica() {
@@ -62,5 +62,34 @@ class RevenueCenterServiceTest {
     @Test void dadosInvalidosNoBancoNaoViramTotaisAparentementeValidos() {
         regra(7,"[\"Empréstimo J Barros\"]",0);
         assertThrows(ResponseStatusException.class,()->service.resolver(7L));
+    }
+    @Test void modoAutomaticoIncluiCentrosNovosSemCadastroOuSelecao() {
+        var regra=service.resolver(7L);
+        for(int i=1;i<=1000;i++) assertTrue(RevenueIndicatorPolicy.incluir("RECEITA","Contrato "+i,regra));
+        for(var centro:List.of("Sem centro","Sem centro de custo","Centro a revisar","Empréstimo J Barros","Aplicação bancária"))
+            assertFalse(RevenueIndicatorPolicy.incluir("RECEITA",centro,regra));
+        assertFalse(RevenueIndicatorPolicy.incluir("RECEITA",null,regra));
+        assertTrue(RevenueIndicatorPolicy.incluir("DESPESA",null,regra));
+        verify(repo,never()).saveAndFlush(any());
+    }
+    @Test void excecaoExistenteContinuaValendoSemAtivarTodosOsCentros() {
+        regra(7,"[\"Receitas de Serviços\"]",0);
+        var r=service.resolver(7L);assertEquals("PERSONALIZADO",r.modo());
+        assertTrue(RevenueIndicatorPolicy.incluir("RECEITA","Receitas de Serviços",r));
+        assertFalse(RevenueIndicatorPolicy.incluir("RECEITA","Consultoria",r));
+    }
+    @Test void administradorPodeVoltarAoAutomaticoSemApagarDadosFinanceiros() {
+        regra(7,"[\"Receitas de Serviços\"]",2);
+        doAnswer(i->{RevenueCenterConfiguration r=i.getArgument(0);rows.remove(r.clienteId);return null;}).when(repo).delete(any());
+        var r=service.salvar(new RevenueCenterService.Alteracao(7L,2L,List.of(),true));
+        assertEquals("AUTOMATICO",r.regra().modo());assertTrue(r.regra().configurada());
+        verify(repo).delete(any());verify(repo).flush();verify(repo,never()).saveAndFlush(any());
+    }
+    @Test void clienteNaoPodeTrocarModoENemVersaoAntigaPodeRemoverExcecao() {
+        regra(7,"[\"Receitas de Serviços\"]",2);
+        assertEquals(409,assertThrows(ResponseStatusException.class,()->service.salvar(new RevenueCenterService.Alteracao(7L,1L,List.of(),true))).getStatusCode().value());
+        when(ctx.isAdmin()).thenReturn(false);
+        assertEquals(403,assertThrows(ResponseStatusException.class,()->service.salvar(new RevenueCenterService.Alteracao(7L,2L,List.of(),true))).getStatusCode().value());
+        verify(repo,never()).delete(any());
     }
 }
