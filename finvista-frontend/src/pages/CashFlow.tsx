@@ -11,7 +11,7 @@ import {
   FinancialViewUpdateContext,
 } from "../contexts/financialViewContext";
 import { criterionNames, viewRange } from "../services/financialViewService";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   getCashFlow,
   getRealizedCashFlow,
@@ -29,6 +29,8 @@ export default function CashFlow() {
   const consolidado = viewFilter?.consolidado === true;
   const updateView = useContext(FinancialViewUpdateContext);
   const [modo, setModo] = useState<"realizado" | "competencia">("realizado");
+  const [loadedFilterKey, setLoadedFilterKey] = useState("");
+  const filterKey = JSON.stringify(viewFilter);
   const [cobertura, setCobertura] = useState<RealizedCashFlow | null>(null);
   const [dados, setDados] = useState<CashFlowData[]>([]);
   const [periodo, setPeriodo] = useState<PeriodoFluxoCaixa>(6);
@@ -89,6 +91,7 @@ export default function CashFlow() {
         if (ativo) {
           setDados(resposta);
           setCobertura(caixa);
+          setLoadedFilterKey(JSON.stringify(viewFilter));
           setErro("");
         }
       } catch (e) {
@@ -108,6 +111,13 @@ export default function CashFlow() {
       controller.abort();
     };
   }, [periodo, tentativa, modo, realized, viewFilter]);
+  const ledgerInterval = useMemo(() => {
+    if (!viewFilter) return null;
+    const fixed = viewRange(viewFilter);
+    if (fixed) return fixed;
+    if (carregando || !cobertura || erro || loadedFilterKey !== filterKey) return null;
+    return { inicio: cobertura.inicio, fim: cobertura.fim };
+  }, [viewFilter, carregando, cobertura, erro, loadedFilterKey, filterKey]);
   return (
     <div className="dashboard fe-page cash-flow-page">
       <div
@@ -204,6 +214,7 @@ export default function CashFlow() {
         <FinancialLedgerPanel
           key={JSON.stringify(viewFilter) + tentativa}
           filter={viewFilter}
+          interval={ledgerInterval}
           revision={tentativa}
         />
       )}

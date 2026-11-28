@@ -510,8 +510,14 @@ export async function cashForFilter(
   filter: ViewFilter,
   signal?: AbortSignal,
 ): Promise<RealizedCashFlow> {
-  const current = await read(filter, signal),
-    all = await read({ ...filter, periodo: "TODOS" }, signal);
+  // TODOS already contains the complete history used for the opening balance.
+  const currentRequest = read(filter, signal);
+  const [current, all] = filter.periodo === "TODOS"
+    ? await currentRequest.then((data) => [data, data] as const)
+    : await Promise.all([
+        currentRequest,
+        read({ ...filter, periodo: "TODOS" }, signal),
+      ]);
   if (current.clienteId !== all.clienteId)
     throw new Error("A empresa mudou. Atualize a página.");
   const prior = selectedLines(all, filter).filter(

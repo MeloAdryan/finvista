@@ -13,7 +13,6 @@ import {
 } from "recharts";
 import { API_URL } from "../config/api";
 import {
-  getFinancialView,
   todayInBrazil,
   type ViewFilter,
 } from "../services/financialViewService";
@@ -182,9 +181,11 @@ function ledgerRows(data: Ledger, conta: string, diario: boolean) {
 export default function FinancialLedgerPanel({
   filter,
   revision = 0,
+  interval,
 }: {
   filter: ViewFilter;
   revision?: number;
+  interval: { inicio: string; fim: string } | null;
 }) {
   const [response, setResponse] = useState<{
     key: string;
@@ -195,18 +196,18 @@ export default function FinancialLedgerPanel({
   const [agrupamento, setAgrupamento] = useState<"diario" | "mensal">("mensal");
   const [pagina, setPagina] = useState(0);
   const paint = useChartAppearance();
-  const requestKey = JSON.stringify([filter, revision]);
+  const requestKey = JSON.stringify([filter, revision, interval]);
+  const inicio = interval?.inicio;
+  const fim = interval?.fim;
+  const clienteId = filter.clienteId;
   const data = response?.key === requestKey ? response.data : null;
   const error = response?.key === requestKey ? response.error : "";
   useEffect(() => {
     const c = new AbortController();
+    if (!inicio || !fim) return () => c.abort();
     void (async () => {
       try {
-        const range = await getFinancialView(
-          { ...filter, categoria: "", centro: "" },
-          c.signal,
-        );
-        const q = new URLSearchParams(range.intervalo);
+        const q = new URLSearchParams({ inicio, fim });
         const r = await fetch(`${API_URL}/api/analises/financeira/caixa?${q}`, {
           credentials: "include",
           cache: "no-store",
@@ -216,10 +217,10 @@ export default function FinancialLedgerPanel({
           throw new Error("Não foi possível calcular os movimentos por conta.");
         const next: Ledger = await r.json();
         if (
-          next.clienteId !== range.clienteId ||
-          (filter.clienteId != null && next.clienteId !== filter.clienteId) ||
-          next.inicio !== range.intervalo.inicio ||
-          next.fim !== range.intervalo.fim
+          next.clienteId == null ||
+          (clienteId != null && next.clienteId !== clienteId) ||
+          next.inicio !== inicio ||
+          next.fim !== fim
         )
           throw new Error("A empresa ou período mudou. Consulte novamente.");
         if (
@@ -240,7 +241,7 @@ export default function FinancialLedgerPanel({
       }
     })();
     return () => c.abort();
-  }, [filter, revision, requestKey]);
+  }, [clienteId, inicio, fim, requestKey]);
   const contaSelecionada = data?.contas.some((a) => a.id === conta)
     ? conta
     : "";
