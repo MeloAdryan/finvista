@@ -19,6 +19,7 @@ import FinancialWaterfall from "../charts/FinancialWaterfall";
 import DashboardFilteredDetail from "../components/DashboardFilteredDetail";
 import "../styles/dashboard-filters.css";
 import FinancialHelp from "../components/FinancialHelp";
+import { usePlanAccess } from "../contexts/planAccessContext";
 import FinancialAlertsPanel from "../components/FinancialAlertsPanel";
 
 import {
@@ -47,6 +48,7 @@ import {
 } from "recharts";
 
 function Dashboard() {
+  const { premium } = usePlanAccess();
   const viewFilter = useContext(FinancialViewContext);
   const consolidado = viewFilter?.consolidado === true;
   const positionRange = viewFilter ? viewRange(viewFilter) : null;
@@ -593,7 +595,7 @@ function Dashboard() {
         />
       </details>
 
-      {analise.clienteId != null && (
+      {premium && analise.clienteId != null && (
         <FinancialAlertsPanel
           key={`${analise.clienteId}:${analise.inicio}:${analise.fim}:${analise.categoria ?? ""}`}
           clienteId={analise.clienteId}

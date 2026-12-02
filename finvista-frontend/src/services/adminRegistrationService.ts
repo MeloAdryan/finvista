@@ -48,8 +48,8 @@ async function request<T>(
   }
   return r.json();
 }
-export const criarEmpresa = (nome: string) =>
-  request<Cliente>("clientes", { nome });
+export const criarEmpresa = (nome: string, plano: "ESSENCIAL" | "PREMIUM" = "ESSENCIAL") =>
+  request<Cliente>("clientes", { nome, plano });
 export const criarUsuarioAdmin = (dados: NewUser) =>
   request<AdminUser>("usuarios", dados);
 export const listarUsuariosAdmin = () => request<AdminUser[]>("usuarios");
@@ -59,6 +59,7 @@ export const atualizarEmpresaAdmin = (
   original: Cliente,
   nome: string,
   ativo: boolean,
+  plano: "ESSENCIAL" | "PREMIUM" = original.plano ?? "PREMIUM",
 ) =>
   request<Cliente>(
     `clientes/${original.id}`,
@@ -67,6 +68,8 @@ export const atualizarEmpresaAdmin = (
       ativo,
       nomeAnterior: original.nome,
       ativoAnterior: original.ativo,
+      plano,
+      planoAnterior: original.plano ?? "PREMIUM",
     },
     "PUT",
   );

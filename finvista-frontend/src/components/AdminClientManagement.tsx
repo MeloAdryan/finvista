@@ -34,6 +34,7 @@ export default function AdminClientManagement({
   const [original, setOriginal] = useState<Cliente | null>(null);
   const [nome, setNome] = useState("");
   const [ativo, setAtivo] = useState(true);
+  const [plano, setPlano] = useState<"ESSENCIAL" | "PREMIUM">("PREMIUM");
   const [confirmou, setConfirmou] = useState(false);
   const [erro, setErro] = useState("");
   const [sucesso, setSucesso] = useState("");
@@ -43,6 +44,7 @@ export default function AdminClientManagement({
     setOriginal({ ...empresa });
     setNome(empresa.nome);
     setAtivo(empresa.ativo);
+    setPlano(empresa.plano ?? "PREMIUM");
     setConfirmou(false);
     setErro("");
     setSucesso("");
@@ -63,6 +65,7 @@ export default function AdminClientManagement({
         original,
         nome.trim(),
         ativo,
+        plano,
       );
       aoAtualizar(resultado);
       setOriginal(null);
@@ -120,6 +123,7 @@ export default function AdminClientManagement({
               <th>Empresa</th>
               <th>ID</th>
               <th>Status</th>
+              <th>Plano</th>
               <th>Última modificação</th>
               <th>Ação</th>
             </tr>
@@ -130,6 +134,7 @@ export default function AdminClientManagement({
                 <td>{empresa.nome}</td>
                 <td>#{empresa.id}</td>
                 <td>{empresa.ativo ? "Ativa" : "Inativa"}</td>
+                <td>{empresa.plano === "ESSENCIAL" ? "Essencial" : "Premium"}</td>
                 <td>{empresa.dataModificacao
                   ? new Date(empresa.dataModificacao).toLocaleString("pt-BR")
                   : "Não registrada"}</td>
@@ -178,6 +183,13 @@ export default function AdminClientManagement({
               <option value="inativo">Inativa</option>
             </select>
           </label>
+          <label>Plano da empresa
+            <select value={plano} disabled={ocupado} onChange={e=>setPlano(e.target.value as "ESSENCIAL" | "PREMIUM")}>
+              <option value="ESSENCIAL">Essencial · Análise e Metas</option>
+              <option value="PREMIUM">Premium · Todos os módulos</option>
+            </select>
+          </label>
+          <p>Alterar o plano muda o acesso dos clientes vinculados. Os dados existentes são preservados.</p>
           {original.ativo && !ativo && (
             <label className="ar-admin-note">
               <span>

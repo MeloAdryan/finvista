@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-@ Service 
+@ Service
 
     public class AdminClientManagementService {
 
@@ -61,17 +61,31 @@ import org.springframework.web.server.ResponseStatusException;
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "O cadastro mudou desde a abertura do formulário. Atualize a lista e abra a edição novamente.");
             }
+            if ((pedido.plano() == null) != (pedido.planoAnterior() == null)) {
+                throw new IllegalArgumentException("Informe o plano e o plano anterior juntos.");
+            }
+            if (pedido.planoAnterior() != null && cliente.getPlano() != pedido.planoAnterior()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "O plano mudou. Atualize a lista e abra a edição novamente.");
+            }
+            PlanoAcesso novoPlano = pedido.plano() == null ? cliente.getPlano() : pedido.plano();
             String novoNome = pedido.nome().trim();
-            if (Objects.equals(cliente.getNome(), novoNome) && Objects.equals(cliente.getAtivo(), pedido.ativo())) {
+            if (Objects.equals(cliente.getNome(), novoNome) && Objects.equals(cliente.getAtivo(), pedido.ativo()) && cliente.getPlano() == novoPlano) {
                 return resposta(cliente);
             }
             Usuario autor = contexto.getUsuarioAutenticado();
             var historico = new AdminClientChange(id, autor, cliente.getNome(), novoNome, cliente.getAtivo(), pedido.ativo());
             cliente.setNome(novoNome);
+            PlanoAcesso planoAnterior = cliente.getPlano();
             cliente.setAtivo(pedido.ativo());
+            cliente.setPlano(novoPlano);
             clientes.save(cliente);
             alteracoes.save(historico); // Mesma transação: falha no registro impede confirmar a alteração.
             clientes.flush();
+            if (planoAnterior != novoPlano) {
+                org.slf4j.LoggerFactory.getLogger(AdminClientManagementService.class)
+                        .info("Plano de empresa atualizado: empresa={} autor={} anterior={} novo={}",
+                            id, autor.getId(), planoAnterior, novoPlano);
+            }
             return resposta(cliente);
         }
 
@@ -103,7 +117,6 @@ import org.springframework.web.server.ResponseStatusException;
         }
 
         private ClienteResponse resposta(Cliente c) {
-            return new ClienteResponse(c.getId(), c.getNome(), c.getAtivo(), c.getDataCriacao(), c.getDataModificacao());
+            return ClienteResponse.de(c);
         }
     }
-         

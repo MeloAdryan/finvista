@@ -5,6 +5,7 @@ export interface Cliente {
   id: number;
   nome: string;
   ativo: boolean;
+  plano?: "ESSENCIAL" | "PREMIUM";
   dataCriacao: string;
   dataModificacao?: string | null;
 }

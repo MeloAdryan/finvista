@@ -12,6 +12,20 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class AdminClientManagementServiceTest {
+    @Test void administratorCanChangePlanWithoutDeletingCompanyData() {
+        var response=service.atualizar(1L,new AdminClientUpdateRequest("Empresa",true,"Empresa",true,PlanoAcesso.ESSENCIAL,PlanoAcesso.PREMIUM));
+        assertEquals(PlanoAcesso.ESSENCIAL,response.plano());verify(clientes).save(empresa);verify(clientes,never()).delete(any());
+    }
+    @Test void stalePlanCannotOverwriteAnAdministratorsNewChoice() {
+        empresa.setPlano(PlanoAcesso.ESSENCIAL);
+        assertThrows(ResponseStatusException.class,()->service.atualizar(1L,new AdminClientUpdateRequest("Empresa",true,"Empresa",true,PlanoAcesso.PREMIUM,PlanoAcesso.PREMIUM)));
+        verifyNoInteractions(clientes,historico);
+    }
+    @Test void legacyEditPreservesExistingPlan() {
+        empresa.setPlano(PlanoAcesso.ESSENCIAL);
+        assertEquals(PlanoAcesso.ESSENCIAL,service.atualizar(1L,pedido("Novo nome",true)).plano());
+    }
+
 
     ClienteContextService contexto;
     ClienteRepository clientes;

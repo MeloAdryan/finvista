@@ -29,7 +29,7 @@ public class ClienteController {
         this.clienteContextService = clienteContextService;
     }
 
-    
+
     @GetMapping
     public ResponseEntity<List<ClienteResponse>> listar() {
 
@@ -98,12 +98,6 @@ public class ClienteController {
             Cliente cliente
     ) {
 
-        return new ClienteResponse(
-                cliente.getId(),
-                cliente.getNome(),
-                cliente.getAtivo(),
-                cliente.getDataCriacao(),
-                    cliente.getDataModificacao()
-        );
+        return ClienteResponse.de(cliente);
     }
 }

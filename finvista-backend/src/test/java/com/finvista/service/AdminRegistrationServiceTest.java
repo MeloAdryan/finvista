@@ -13,6 +13,12 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class AdminRegistrationServiceTest {
+    @Test void newCompaniesDefaultToEssentialAndAdminCanChoosePremium() {
+        when(clients.save(any())).thenAnswer(i -> i.getArgument(0));
+        assertEquals(PlanoAcesso.ESSENCIAL, service.criarCliente(new AdminClientRequest("Nova")).plano());
+        assertEquals(PlanoAcesso.PREMIUM, service.criarCliente(new AdminClientRequest("Nova Premium",PlanoAcesso.PREMIUM)).plano());
+    }
+
 
     @Mock
     ClienteContextService context;

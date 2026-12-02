@@ -1,3 +1,4 @@
+import { usePlanAccess } from "../contexts/planAccessContext";
 import { useContext, useEffect, useState } from "react";
 import { FinancialViewContext } from "../contexts/financialViewContext";
 import {
@@ -17,6 +18,7 @@ import ExpenseExplorer from "../components/ExpenseExplorer";
 import CostClassificationEditor from "../components/CostClassificationEditor";
 import "../styles/dashboard.css";
 export default function CostCenters() {
+  const { premium, loading: planLoading } = usePlanAccess();
   const [revision, setRevision] = useState(0);
   const filtro = useContext(FinancialViewContext);
   const consolidado = filtro?.consolidado === true;
@@ -27,10 +29,11 @@ export default function CostCenters() {
   } | null>(null);
   const [falha, setFalha] = useState(false);
   useEffect(() => {
+    if (planLoading) return;
     const controller = new AbortController();
     void Promise.all([
       getExpenseAnalysis({}, controller.signal, filtro ?? undefined),
-      consolidado
+      consolidado || !premium
         ? Promise.resolve([])
         : getBudgetPipeline(filtro ?? undefined),
     ])
@@ -44,7 +47,7 @@ export default function CostCenters() {
         if (!controller.signal.aborted) setFalha(true);
       });
     return () => controller.abort();
-  }, [filtro, consolidado]);
+  }, [filtro, consolidado, premium, planLoading]);
 
   const atual = visao?.filtro === filtro ? visao : null;
   const limites = atual?.limites.filter((item) => item.centroCusto) ?? [];
@@ -67,7 +70,7 @@ export default function CostCenters() {
         <p>
           {consolidado
             ? "Gastos das empresas vinculadas, agrupados pelo nome do centro. Orçamentos e classificações estão na visão individual."
-            : "Usa o recorte global. O registrado nos limites segue também as categorias de cada orçamento."}
+            : premium ? "Usa o recorte global. O registrado nos limites segue também as categorias de cada orçamento." : "Gastos por centro no recorte global. Orçamentos estão disponíveis no Premium."}
         </p>
         {falha ? (
           <p role="alert">Não foi possível consultar a execução por centro.</p>
@@ -86,7 +89,7 @@ export default function CostCenters() {
                 <span>Gasto do recorte</span>
                 <strong>{moedaOrcamento(atual.gastos.total)}</strong>
               </div>
-              {!consolidado && (
+              {!consolidado && premium && (
                 <div>
                   <span>Orçado para os centros</span>
                   <strong>{moedaOrcamento(orcado)}</strong>
@@ -104,7 +107,7 @@ export default function CostCenters() {
                   <tr>
                     <th scope="col">Centro</th>
                     <th scope="col">Gasto total</th>
-                    {!consolidado && (
+                    {!consolidado && premium && (
                       <>
                         <th scope="col">Orçado</th>
                         <th scope="col">Registrado nos limites</th>
@@ -135,7 +138,7 @@ export default function CostCenters() {
                       <tr key={nome}>
                         <th scope="row">{nome}</th>
                         <td>{moedaOrcamento(gasto)}</td>
-                        {!consolidado && (
+                        {!consolidado && premium && (
                           <>
                             <td>
                               {doCentro.length

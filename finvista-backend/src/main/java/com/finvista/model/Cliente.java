@@ -18,6 +18,15 @@ public class Cliente {
     @Column(nullable = false)
     private Boolean ativo = true;
 
+    // Existing companies retain their access; creation through admin sets the chosen plan.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'PREMIUM'")
+    private PlanoAcesso plano = PlanoAcesso.PREMIUM;
+
+    public PlanoAcesso getPlano() { return plano == null ? PlanoAcesso.PREMIUM : plano; }
+    public void setPlano(PlanoAcesso plano) { this.plano = java.util.Objects.requireNonNull(plano); }
+
+
     @Column(name = "data_criacao", nullable = false)
     private LocalDateTime dataCriacao;
 

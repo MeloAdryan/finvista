@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@ Service 
+@ Service
 
     public class ClienteService {
 
@@ -72,13 +72,7 @@ import java.util.List;
         private ClienteResponse criarResposta(
                 Cliente cliente
         ) {
-            return new ClienteResponse(
-                    cliente.getId(),
-                    cliente.getNome(),
-                    cliente.getAtivo(),
-                    cliente.getDataCriacao(),
-                    cliente.getDataModificacao()
-            );
+            return ClienteResponse.de(cliente);
         }
 
         private void validarAdministrador() {
@@ -90,5 +84,3 @@ import java.util.List;
             }
         }
     }
-
-    

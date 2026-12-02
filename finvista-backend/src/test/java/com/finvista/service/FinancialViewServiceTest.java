@@ -13,6 +13,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class FinancialViewServiceTest {
+    @Test void essentialAnalysisKeepsGoalsAndDoesNotReadBudgets() {
+        var access=mock(PlanAccessService.class);
+        when(access.premiumEmpresa(7L)).thenReturn(false);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"planAccess",access);
+        var response=service.consultar(filter(Criterio.COMPETENCIA,Periodo.PERSONALIZADO));
+        assertTrue(response.orcamentos().isEmpty());
+        verify(goals).listarComSituacao();verifyNoInteractions(budgets);
+    }
+
 
     @Test
     void originalAndLiquidReceiptComponentsRemainAvailableToOriginalCharts() {

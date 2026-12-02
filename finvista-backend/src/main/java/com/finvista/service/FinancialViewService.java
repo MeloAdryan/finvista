@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class FinancialViewService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private PlanAccessService planAccess;
+
 
     public enum Criterio {
         COMPETENCIA, VENCIMENTO, BAIXA, BAIXA_EXTRATO
@@ -368,7 +371,7 @@ public class FinancialViewService {
                     metas.add(limite(g.id(), g.serie() == null ? "Meta #" + g.id() : g.serie().nome(), g.dataInicio(), g.dataFim(), g.valorLimite(), linhas, g.categoria(), g.centroCusto(), faixa));
                 }
             }
-            for (var b : budgets.listar()) {
+            if (planAccess == null || planAccess.premiumEmpresa(cliente)) for (var b : budgets.listar()) {
                 if (cruza(b.dataInicio(), b.dataFim(), faixa)) {
                     orcamentos.add(limite(b.id(), b.nome(), b.dataInicio(), b.dataFim(), b.valorPlanejado(), linhas, b.categoria(), b.centroCusto(), faixa));
                 }
@@ -430,7 +433,7 @@ public class FinancialViewService {
                     goalLimits.add(limite(g.id(), g.serie() == null ? "Meta #" + g.id() : g.serie().nome(), g.dataInicio(), g.dataFim(), g.valorLimite(), lines, g.categoria(), g.centroCusto(), range));
                 }
             }
-            for (var b : budgets.listar()) {
+            if (planAccess == null || planAccess.premiumEmpresa(cliente)) for (var b : budgets.listar()) {
                 if (cruza(b.dataInicio(), b.dataFim(), range)) {
                     budgetLimits.add(limite(b.id(), b.nome(), b.dataInicio(), b.dataFim(), b.valorPlanejado(), lines, b.categoria(), b.centroCusto(), range));
                 }

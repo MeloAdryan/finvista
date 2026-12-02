@@ -1,0 +1,144 @@
+.fv-premium-lock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 26px;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #9a6b1926;
+  border-radius: 7px;
+  color: #8b6017;
+  background: #9a6b1910;
+}
+.fv-premium-lock svg {
+  width: 17px;
+  height: 17px;
+}
+.fv-premium-label {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  border: 1px solid #9a6b1950;
+  border-radius: 20px;
+  color: #8b6017;
+  background: #9a6b190c;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+}
+.fv-plan-message {
+  padding: 28px;
+  margin: 16px;
+  border: 1px solid var(--fv-border, #dedbd3);
+  border-radius: 14px;
+  background: var(--fv-surface, #fff);
+}
+.fv-plan-message h1 {
+  font-size: 23px;
+  margin: 14px 0;
+}
+.fv-plan-message p {
+  max-width: 680px;
+  margin-bottom: 16px;
+}
+.fv-plan-message button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.finvista-shell-v2 .fv-premium-nav-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.finvista-shell-v2 .fv-premium-nav-row .finvista-nav-item {
+  min-width: 0;
+}
+.finvista-shell-v2 .finvista-nav-item > .fv-premium-nav-name {
+  min-width: 0;
+  flex: 1;
+}
+.finvista-shell-v2 .fv-premium-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 40px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+.fv-premium-menu-trigger[aria-expanded="true"] {
+  background: #9a6b1914;
+}
+.fv-premium-menu-trigger:focus-visible,
+.fv-premium-menu-info:focus-visible {
+  outline: 2px solid #9a6b19;
+  outline-offset: 2px;
+}
+.finvista-shell-v2 .fv-premium-menu-info {
+  grid-column: 1 / -1;
+  margin: 4px 0 10px;
+  padding: 12px;
+  border: 1px solid #9a6b1940;
+  border-radius: 10px;
+  background: var(--fv-surface, #fff);
+  color: var(--text-h, #18382c);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.fv-premium-menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fv-premium-menu-heading button {
+  flex: 0 0 36px;
+  width: 36px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  cursor: pointer;
+}
+.fv-premium-menu-info p {
+  margin: 10px 0 0;
+}
+html[data-fv-theme="dark"] :is(.fv-premium-lock, .fv-premium-label) {
+  color: #f2c775;
+  background: #f2c77512;
+  border-color: #f2c77544;
+}
+@media (min-width: 901px) {
+  .finvista-shell-v2.finvista-app-sidebar-collapsed .fv-premium-nav-row {
+    display: block;
+  }
+  .finvista-shell-v2.finvista-app-sidebar-collapsed .fv-premium-menu-trigger {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 24px;
+    min-height: 24px;
+    padding: 0;
+  }
+  .finvista-shell-v2.finvista-app-sidebar-collapsed
+    .fv-premium-menu-trigger
+    .fv-premium-lock {
+    width: 22px;
+    height: 22px;
+    flex-basis: 22px;
+  }
+  .finvista-shell-v2.finvista-app-sidebar-collapsed
+    .fv-premium-menu-trigger
+    svg {
+    width: 14px;
+    height: 14px;
+  }
+}

@@ -1,3 +1,7 @@
+import { useCompanyPlan } from "./hooks/useCompanyPlan";
+import { PlanAccessContext } from "./contexts/planAccessContext";
+import { PremiumLock, PremiumGate, PremiumMenuInfo } from "./components/PremiumAccess";
+import "./styles/premium-access.css";
 import VisualThemeToggle from "./components/VisualThemeToggle";
 import FinancialCriteriaWorkspace from "./components/FinancialCriteriaWorkspace";
 import marcaIcone from "./assets/brand-icon.svg";
@@ -495,6 +499,11 @@ function App() {
     }
   };
 
+  const [premiumMenu, setPremiumMenu] = useState<string | null>(null);
+  const acessoPlano = useCompanyPlan(usuario?.id, usuario?.perfil === "ADMIN", clienteAtual?.id,
+    visaoConsolidada && (empresasMenu?.length ?? 0) > 1, Boolean(usuario) && !verificandoCliente);
+  const paginaPremium = ["orcamentos", "projecao", "alertas", "conferencia"].includes(paginaAtiva);
+
   if (verificandoSessao) {
     return <LoadingScreen key="sessao" />;
   }
@@ -591,6 +600,7 @@ function App() {
   );
 
   return (
+    <PlanAccessContext.Provider value={acessoPlano}>
     <div
       className={`finvista-app finvista-shell-v2 ${
         sidebarRecolhida ? "finvista-app-sidebar-collapsed" : ""
@@ -734,7 +744,10 @@ function App() {
 
           <div className="finvista-sidebar-divider" />
 
-          <nav className="finvista-navigation" aria-label="Navegação principal">
+          <nav className="finvista-navigation" aria-label="Navegação principal"
+            onClickCapture={event=>{
+              if (event.target instanceof Element && event.target.closest("a[href]")) setPremiumMenu(null);
+            }}>
             <span className="finvista-navigation-label">ANÁLISE</span>
 
             <a
@@ -903,12 +916,13 @@ function App() {
               <span>Metas</span>
             </a>
 
+            <div className="fv-premium-nav-row">
             <a
               className={`finvista-nav-item ${
                 paginaAtiva === "orcamentos" ? "finvista-nav-item-active" : ""
               }`}
               href="/orcamentos"
-              aria-label="Orçamentos"
+              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Orçamentos · Premium" : "Orçamentos"}
               title="Orçamentos"
               aria-current={paginaAtiva === "orcamentos" ? "page" : undefined}
               onClick={(event) => {
@@ -929,15 +943,26 @@ function App() {
                 <BudgetIcon />
               </span>
 
-              <span>Orçamentos</span>
-            </a>
+              <span className="fv-premium-nav-name">Orçamentos</span>
 
+            </a>
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
+                aria-label="Conhecer Premium: Orçamentos" aria-expanded={premiumMenu === "/orcamentos"}
+                aria-controls={premiumMenu === "/orcamentos" ? "premium-menu-orcamentos" : undefined}
+                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/orcamentos" ? null : "/orcamentos");}}>
+                <PremiumLock/>
+              </button>}
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/orcamentos" &&
+                <PremiumMenuInfo id="premium-menu-orcamentos" onClose={()=>setPremiumMenu(null)}/>}
+            </div>
+
+            <div className="fv-premium-nav-row">
             <a
               className={`finvista-nav-item ${
                 paginaAtiva === "projecao" ? "finvista-nav-item-active" : ""
               }`}
               href="/projecao"
-              aria-label="Projeção"
+              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Projeção · Premium" : "Projeção"}
               title="Projeção"
               aria-current={paginaAtiva === "projecao" ? "page" : undefined}
               onClick={(event) => {
@@ -958,17 +983,29 @@ function App() {
                 <ProjectionIcon />
               </span>
 
-              <span>Projeção</span>
+              <span className="fv-premium-nav-name">Projeção</span>
+
             </a>
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
+                aria-label="Conhecer Premium: Projeção" aria-expanded={premiumMenu === "/projecao"}
+                aria-controls={premiumMenu === "/projecao" ? "premium-menu-projecao" : undefined}
+                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/projecao" ? null : "/projecao");}}>
+                <PremiumLock/>
+              </button>}
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/projecao" &&
+                <PremiumMenuInfo id="premium-menu-projecao" onClose={()=>setPremiumMenu(null)}/>}
+            </div>
 
             <span className="finvista-navigation-label finvista-navigation-group">
               CONTROLE
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <small className="fv-premium-label">PREMIUM</small>}
             </span>
 
+            <div className="fv-premium-nav-row">
             <a
               className={`finvista-nav-item ${paginaAtiva === "alertas" ? "finvista-nav-item-active" : ""}`}
               href="/alertas"
-              aria-label="Central de alertas"
+              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Central de alertas · Premium" : "Central de alertas"}
               title="Central de alertas"
               aria-current={paginaAtiva === "alertas" ? "page" : undefined}
               onClick={(event) => {
@@ -983,13 +1020,24 @@ function App() {
                   <path d="M9 20h6" />
                 </svg>
               </span>
-              <span>Central de alertas</span>
-            </a>
+              <span className="fv-premium-nav-name">Central de alertas</span>
 
+            </a>
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
+                aria-label="Conhecer Premium: Central de alertas" aria-expanded={premiumMenu === "/alertas"}
+                aria-controls={premiumMenu === "/alertas" ? "premium-menu-alertas" : undefined}
+                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/alertas" ? null : "/alertas");}}>
+                <PremiumLock/>
+              </button>}
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/alertas" &&
+                <PremiumMenuInfo id="premium-menu-alertas" onClose={()=>setPremiumMenu(null)}/>}
+            </div>
+
+            <div className="fv-premium-nav-row">
             <a
               className={`finvista-nav-item ${paginaAtiva === "conferencia" ? "finvista-nav-item-active" : ""}`}
               href="/conferencia-financeira"
-              aria-label="Conferência financeira"
+              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Conferência financeira · Premium" : "Conferência financeira"}
               title="Conferência financeira"
               aria-current={paginaAtiva === "conferencia" ? "page" : undefined}
               onClick={(event) => {
@@ -1002,8 +1050,18 @@ function App() {
               <span className="finvista-nav-icon">
                 <ReconciliationIcon />
               </span>
-              <span>Conferência financeira</span>
+              <span className="fv-premium-nav-name">Conferência financeira</span>
+
             </a>
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
+                aria-label="Conhecer Premium: Conferência financeira" aria-expanded={premiumMenu === "/conferencia-financeira"}
+                aria-controls={premiumMenu === "/conferencia-financeira" ? "premium-menu-conferencia-financeira" : undefined}
+                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/conferencia-financeira" ? null : "/conferencia-financeira");}}>
+                <PremiumLock/>
+              </button>}
+              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/conferencia-financeira" &&
+                <PremiumMenuInfo id="premium-menu-conferencia-financeira" onClose={()=>setPremiumMenu(null)}/>}
+            </div>
 
             {usuarioAdmin && (
               <>
@@ -1145,6 +1203,7 @@ function App() {
                                     : "Importação de dados"}
               </span>
             </nav>
+
           </div>
 
           <div className="finvista-topbar-actions">
@@ -1205,7 +1264,9 @@ function App() {
               <PageBoundary
                 key={`${paginaAtiva}:${consolidadoAtivo ? "todas" : "individual"}`}
               >
-                {exigeEmpresaIndividual ? (
+                {paginaPremium && (acessoPlano.loading || acessoPlano.error || !acessoPlano.premium) ? (
+                  <PremiumGate onBack={()=>navigate("/dashboard")}/>
+                ) : exigeEmpresaIndividual ? (
                   <section
                     className="executive-panel"
                     aria-labelledby="empresa-individual-title"
@@ -1308,9 +1369,11 @@ function App() {
             <div className="finvista-footer-separator" />
 
             <div className="finvista-footer-item">
-              <small>VERSÃO</small>
+              <small>{usuarioAdmin ? "VERSÃO" : "PLANO · VERSÃO"}</small>
 
-              <span>v2.2</span>
+              <span>{usuarioAdmin || acessoPlano.loading || acessoPlano.error
+                ? "v2.4"
+                : `${acessoPlano.premium ? "Plano Premium" : "Plano Essencial"} · v2.4`}</span>
             </div>
 
             <div className="finvista-footer-separator" />
@@ -1320,6 +1383,8 @@ function App() {
         </footer>
       </div>
     </div>
+
+    </PlanAccessContext.Provider>
   );
 }
 

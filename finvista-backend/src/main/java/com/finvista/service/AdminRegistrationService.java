@@ -41,8 +41,10 @@ public class AdminRegistrationService {
         if (r.nome() == null || r.nome().isBlank() || r.nome().trim().length() > 150) {
             throw new IllegalArgumentException("Informe um nome de empresa de até 150 caracteres.");
         }
-        Cliente c = clients.save(new Cliente(r.nome().trim()));
-        return new ClienteResponse(c.getId(), c.getNome(), c.getAtivo(), c.getDataCriacao(), c.getDataModificacao());
+        Cliente nova = new Cliente(r.nome().trim());
+        nova.setPlano(r.plano() == null ? PlanoAcesso.ESSENCIAL : r.plano());
+        Cliente c = clients.save(nova);
+        return ClienteResponse.de(c);
     }
 
     @Transactional

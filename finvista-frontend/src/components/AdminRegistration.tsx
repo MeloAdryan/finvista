@@ -29,6 +29,7 @@ export default function AdminRegistration({
 }) {
   const [clientes, setClientes] = useState<Cliente[]>([]),
     [usuarios, setUsuarios] = useState<AdminUser[]>([]);
+  const [planoEmpresa, setPlanoEmpresa] = useState<"ESSENCIAL" | "PREMIUM">("ESSENCIAL");
   const [nomeEmpresa, setNomeEmpresa] = useState(""),
     [form, setForm] = useState<NewUser>({ ...vazio });
   const [carregando, setCarregando] = useState(true),
@@ -67,11 +68,12 @@ export default function AdminRegistration({
     setSucesso("");
     setSalvando(true);
     try {
-      const c = await criarEmpresa(nomeEmpresa.trim());
+      const c = await criarEmpresa(nomeEmpresa.trim(), planoEmpresa);
       setClientes((v) =>
         [...v, c].sort((a, b) => a.nome.localeCompare(b.nome)),
       );
       setNomeEmpresa("");
+      setPlanoEmpresa("ESSENCIAL");
       setForm((v) => ({ ...v, perfil: "CLIENTE", clienteId: c.id }));
       setSucesso(
         `Empresa ${c.nome} cadastrada. Você já pode criar o usuário vinculado.`,
@@ -164,6 +166,12 @@ export default function AdminRegistration({
                     onChange={(e) => setNomeEmpresa(e.target.value)}
                   />
                 </label>
+                <label>Plano da empresa
+                  <select value={planoEmpresa} disabled={salvando} onChange={e=>setPlanoEmpresa(e.target.value as "ESSENCIAL" | "PREMIUM")}>
+                    <option value="ESSENCIAL">Essencial · Análise e Metas</option>
+                    <option value="PREMIUM">Premium · Todos os módulos</option>
+                  </select>
+                </label>
                 <button disabled={salvando} type="submit">
                   {salvando ? "Aguarde..." : "Cadastrar empresa"}
                 </button>
@@ -250,7 +258,7 @@ export default function AdminRegistration({
                         .filter((c) => c.ativo)
                         .map((c) => (
                           <option key={c.id} value={c.id}>
-                            {c.nome} · #{c.id}
+                            {c.nome} · #{c.id} · {c.plano === "ESSENCIAL" ? "Essencial" : "Premium"}
                           </option>
                         ))}
                     </select>
@@ -261,6 +269,7 @@ export default function AdminRegistration({
                     usuários.
                   </p>
                 )}
+                {form.perfil === "CLIENTE" && <p>O usuário recebe o acesso definido pelo plano da empresa selecionada. Metas estão incluídas nos dois planos.</p>}
                 <button type="submit" disabled={salvando}>
                   {salvando ? "Aguarde..." : "Cadastrar usuário"}
                 </button>
