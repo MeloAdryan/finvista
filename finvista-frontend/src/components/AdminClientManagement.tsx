@@ -1,3 +1,5 @@
+import {AdminDialog,AdminIcon,AdminRowMenu,AdminOrder,AdminPagination,AdminStatus,AdminPlan} from "./AdminUi";
+import {companyMatches,sortDirectory,directoryPage,modificationLabel,initial} from "../services/adminDirectory";
 import { useState, type FormEvent } from "react";
 import type { Cliente } from "../services/clientService";
 import { atualizarEmpresaAdmin, excluirEmpresaAdmin } from "../services/adminRegistrationService";
@@ -18,17 +20,13 @@ export default function AdminClientManagement({
   aoRecarregar,
 }: Props) {
   const [ordem, setOrdem] = useState("AZ");
-  const ordenados = [...empresas].sort((a, b) => {
-    const porNome = a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base", numeric: true });
-    if (ordem === "AZ") return porNome || a.id - b.id;
-    if (ordem === "ZA") return -porNome || a.id - b.id;
-    if (!a.dataModificacao && !b.dataModificacao) return porNome || a.id - b.id;
-    if (!a.dataModificacao) return 1;
-    if (!b.dataModificacao) return -1;
-    const diferenca = a.dataModificacao.localeCompare(b.dataModificacao);
-    return (ordem === "RECENTES" ? -diferenca : diferenca) || porNome || a.id - b.id;
-  });
-
+  const [busca,setBusca]=useState("");
+  const [statusFiltro,setStatusFiltro]=useState("");
+  const [planoFiltro,setPlanoFiltro]=useState("");
+  const [pagina,setPagina]=useState(0);
+  const [statusAlvo,setStatusAlvo]=useState<Cliente|null>(null);
+  const filtrados=sortDirectory(empresas.filter(c=>companyMatches(c,busca)&&(!statusFiltro||String(c.ativo)===statusFiltro)&&(!planoFiltro||(c.plano??"PREMIUM")===planoFiltro)),ordem);
+  const page=directoryPage(filtrados,pagina);
   const [remover,setRemover]=useState<Cliente|null>(null);
   const [confirmacao,setConfirmacao]=useState("");
   const [original, setOriginal] = useState<Cliente | null>(null);
@@ -84,81 +82,31 @@ export default function AdminClientManagement({
   }
 
   async function excluir(e:FormEvent){e.preventDefault();if(ocupado||!remover||confirmacao!==remover.nome)return;aoOcupar(true);setErro("");setSucesso("");try{await excluirEmpresaAdmin(remover);setRemover(null);setSucesso("Empresa sem vínculos excluída.");aoRecarregar();}catch(e){setErro(e instanceof Error?e.message:"Não foi possível excluir.");}finally{aoOcupar(false);}}
-  return (
-    <section aria-labelledby="empresas-cadastradas">
-      <h2 id="empresas-cadastradas">
-        Empresas cadastradas ({empresas.length})
-      </h2>
-      <p>
-        Empresas inativas permanecem cadastradas. A desativação bloqueia o
-        acesso financeiro à empresa e preserva seus lançamentos.
-      </p>
-      <button type="button" disabled={ocupado} onClick={aoRecarregar}>
-        Atualizar lista de empresas
-      </button>
-      {erro && (
-        <p role="alert" className="ar-error">
-          {erro}
-        </p>
-      )}
-      {sucesso && (
-        <p role="status" className="ar-success">
-          {sucesso}
-        </p>
-      )}
-      <label className="ar-list-order">
-        Ordenar por
-        <select value={ordem} onChange={(event) => setOrdem(event.target.value)}>
-          <option value="AZ">Nome · A–Z</option>
-          <option value="ZA">Nome · Z–A</option>
-          <option value="RECENTES">Modificação · mais recentes</option>
-          <option value="ANTIGOS">Modificação · mais antigas</option>
-        </select>
-      </label>
-      <p>Cadastros sem data de modificação aparecem ao final da ordenação por data.</p>
-      <div className="ar-table">
-        <table>
-          <thead>
-            <tr>
-              <th>Empresa</th>
-              <th>ID</th>
-              <th>Status</th>
-              <th>Plano</th>
-              <th>Última modificação</th>
-              <th>Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {ordenados.map((empresa) => (
-              <tr key={empresa.id}>
-                <td>{empresa.nome}</td>
-                <td>#{empresa.id}</td>
-                <td>{empresa.ativo ? "Ativa" : "Inativa"}</td>
-                <td>{empresa.plano === "ESSENCIAL" ? "Essencial" : "Premium"}</td>
-                <td>{empresa.dataModificacao
-                  ? new Date(empresa.dataModificacao).toLocaleString("pt-BR")
-                  : "Não registrada"}</td>
-                <td>
-                  <button
-                    type="button"
-                    disabled={ocupado}
-                    onClick={() => editar(empresa)}
-                    aria-label={`Editar empresa ${empresa.nome}`}
-                  >
-                    Editar
-                  </button>
-                  <button type="button" disabled={ocupado} onClick={()=>{setOriginal(null);setRemover({...empresa});setConfirmacao("");setErro("");setSucesso("");}}>Excluir</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {remover&&<form onSubmit={e=>void excluir(e)}><h3>Excluir empresa #{remover.id}</h3><p>Somente empresas sem usuários, dados, conexão ou histórico podem ser excluídas. Para preservar vínculos, use a desativação.</p><label>Digite {remover.nome} para confirmar<input value={confirmacao} disabled={ocupado} onChange={e=>setConfirmacao(e.target.value)} autoComplete="off"/></label><button type="submit" disabled={ocupado||confirmacao!==remover.nome}>Confirmar exclusão</button><button type="button" disabled={ocupado} onClick={()=>setRemover(null)}>Cancelar</button></form>}
-      {!empresas.length && <p>Nenhuma empresa cadastrada.</p>}
-      {original && (
-        <form onSubmit={(event) => void salvar(event)}>
-          <h3>Editar empresa #{original.id}</h3>
+  async function mudarStatus(e:FormEvent){
+    e.preventDefault();if(!statusAlvo||ocupado)return;aoOcupar(true);setErro("");setSucesso("");
+    try{const result=await atualizarEmpresaAdmin(statusAlvo,statusAlvo.nome,!statusAlvo.ativo,statusAlvo.plano??"PREMIUM");aoAtualizar(result);setStatusAlvo(null);setSucesso(`Empresa ${result.ativo?"reativada":"desativada"}.`);}catch(e){setErro(e instanceof Error?e.message:"Não foi possível alterar o status.");}finally{aoOcupar(false);}
+  }
+  return <section className="ad-directory" aria-label="Empresas cadastradas">
+    <div className="ad-toolbar"><label className="ad-search"><AdminIcon name="search"/><input aria-label="Buscar empresa por nome ou ID" type="search" placeholder="Buscar por nome ou ID" value={busca} onChange={e=>{setBusca(e.target.value);setPagina(0);}}/></label>
+      <label className="ad-desktop-filter">Status<select value={statusFiltro} onChange={e=>{setStatusFiltro(e.target.value);setPagina(0);}}><option value="">Todos</option><option value="true">Ativas</option><option value="false">Inativas</option></select></label>
+      <label className="ad-desktop-filter">Plano<select value={planoFiltro} onChange={e=>{setPlanoFiltro(e.target.value);setPagina(0);}}><option value="">Todos</option><option value="PREMIUM">Premium</option><option value="ESSENCIAL">Essencial</option></select></label>
+      <AdminOrder value={ordem} onChange={v=>{setOrdem(v);setPagina(0);}}/><button type="button" className="ad-icon-button" aria-label="Atualizar lista de empresas" disabled={ocupado} onClick={aoRecarregar}><AdminIcon name="refresh"/></button>
+    </div>
+    <div className="ad-chips" aria-label="Filtros de empresas">
+      <button type="button" aria-pressed={!statusFiltro&&!planoFiltro} onClick={()=>{setStatusFiltro("");setPlanoFiltro("");setPagina(0);}}>Todas</button>
+      {[{v:"true",n:"Ativas"},{v:"false",n:"Inativas"}].map(o=><button key={o.v} type="button" aria-pressed={statusFiltro===o.v} onClick={()=>{setStatusFiltro(statusFiltro===o.v?"":o.v);setPagina(0);}}>{o.n}</button>)}
+      {["PREMIUM","ESSENCIAL"].map(v=><button type="button" key={v} aria-pressed={planoFiltro===v} onClick={()=>{setPlanoFiltro(planoFiltro===v?"":v);setPagina(0);}}>{v==="PREMIUM"?"Premium":"Essencial"}</button>)}
+    </div>
+    <p className="ad-note">Empresas inativas continuam cadastradas: a desativação bloqueia o acesso financeiro e preserva os lançamentos.</p>
+    {erro&&!original&&!remover&&!statusAlvo&&<p role="alert" className="ad-error">{erro}</p>}{sucesso&&<p role="status" className="ad-success">{sucesso}</p>}
+    <table className="ad-table ad-companies"><thead><tr><th scope="col">Empresa</th><th scope="col">Status</th><th scope="col">Plano</th><th scope="col">Última modificação</th><th scope="col">Ações</th></tr></thead><tbody>
+      {page.rows.map(c=><tr key={c.id}><td className="ad-identity"><span className="ad-avatar" aria-hidden="true">{initial(c.nome)}</span><div><strong>{c.nome}</strong><small>ID #{c.id}</small></div></td><td data-label="Status"><AdminStatus active={c.ativo} feminine/></td><td data-label="Plano"><AdminPlan plan={c.plano}/></td><td data-label="Modificada" className="ad-modified">{modificationLabel(c.dataModificacao)}</td>
+      <td className="ad-row-actions"><button type="button" disabled={ocupado} onClick={()=>editar(c)} aria-label={`Editar empresa ${c.nome}`}><AdminIcon name="edit"/>Editar</button><AdminRowMenu label={`Mais ações de ${c.nome}`} disabled={ocupado}><button type="button" disabled={ocupado} onClick={()=>editar(c)}><AdminIcon name="edit"/>Editar empresa</button><button type="button" disabled={ocupado} onClick={()=>{setErro("");setSucesso("");setStatusAlvo({...c});}}><AdminIcon name="ban"/>{c.ativo?"Desativar":"Reativar"} empresa</button><hr/><button type="button" className="ad-destructive" disabled={ocupado} onClick={()=>{setOriginal(null);setRemover({...c});setConfirmacao("");setErro("");setSucesso("");}}><AdminIcon name="trash"/>Excluir empresa</button></AdminRowMenu></td></tr>)}
+    </tbody></table>
+    {!filtrados.length&&<p className="ad-empty">{empresas.length?"Nenhuma empresa corresponde aos filtros.":"Nenhuma empresa cadastrada."}</p>}
+    <AdminPagination {...page} kind="empresas" disabled={ocupado} onChange={setPagina}/>
+    {original&&<AdminDialog drawer title="Editar empresa" subtitle={`ID #${original.id} · Modificada: ${modificationLabel(original.dataModificacao)}`} busy={ocupado} onClose={()=>{setOriginal(null);setErro("");}}>{erro&&<p role="alert" className="ad-error">{erro}</p>}<form className="ad-form" onSubmit={(event) => void salvar(event)}>
+
           <label>
             Nome da empresa
             <input
@@ -191,7 +139,7 @@ export default function AdminClientManagement({
           </label>
           <p>Alterar o plano muda o acesso dos clientes vinculados. Os dados existentes são preservados.</p>
           {original.ativo && !ativo && (
-            <label className="ar-admin-note">
+            <label className="ad-note">
               <span>
                 Ao desativar, os usuários vinculados deixam de acessar os dados
                 financeiros dessa empresa. Os cadastros, lançamentos e conexões
@@ -210,7 +158,7 @@ export default function AdminClientManagement({
               </select>
             </label>
           )}
-          <button type="submit" disabled={ocupado}>
+          <button className="ad-primary" type="submit" disabled={ocupado}>
             {ocupado ? "Salvando…" : "Salvar alterações da empresa"}
           </button>
           <button
@@ -223,8 +171,8 @@ export default function AdminClientManagement({
           >
             Cancelar edição
           </button>
-        </form>
-      )}
-    </section>
-  );
+        </form></AdminDialog>}
+    {remover&&<AdminDialog alert title={`Excluir ${remover.nome}?`} busy={ocupado} onClose={()=>{setRemover(null);setErro("");}}>{erro&&<p role="alert" className="ad-error">{erro}</p>}<form className="ad-form" onSubmit={e=>void excluir(e)}><p>Somente empresas sem usuários, dados, conexão ou histórico podem ser excluídas. Para preservar vínculos, use a desativação.</p><label>Digite {remover.nome} para confirmar<input value={confirmacao} disabled={ocupado} onChange={e=>setConfirmacao(e.target.value)} autoComplete="off"/></label><button className="ad-danger-button" type="submit" disabled={ocupado||confirmacao!==remover.nome}>Confirmar exclusão</button><button type="button" disabled={ocupado} onClick={()=>setRemover(null)}>Cancelar</button></form></AdminDialog>}
+    {statusAlvo&&<AdminDialog alert title={`${statusAlvo.ativo?"Desativar":"Reativar"} ${statusAlvo.nome}?`} busy={ocupado} onClose={()=>{setStatusAlvo(null);setErro("");}}><form className="ad-form" onSubmit={e=>void mudarStatus(e)}><p>{statusAlvo.ativo?"Os usuários vinculados deixam de acessar o financeiro desta empresa. Os lançamentos e o histórico serão preservados, e você poderá reativá-la depois.":"Os usuários vinculados voltarão a acessar esta empresa, conforme suas permissões."}</p>{erro&&<p role="alert" className="ad-error">{erro}</p>}<div className="ad-form-actions"><button type="button" disabled={ocupado} onClick={()=>{setStatusAlvo(null);setErro("");}}>Cancelar</button><button type="submit" className="ad-primary" disabled={ocupado}>{ocupado?"Salvando…":statusAlvo.ativo?"Desativar empresa":"Reativar empresa"}</button></div></form></AdminDialog>}
+  </section>;
 }
