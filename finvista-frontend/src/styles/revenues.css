@@ -298,3 +298,68 @@
     font-size: 24px;
   }
 }
+
+/* Organização por seções: apenas um relatório montado por vez. */
+.rev-page {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.rev-page > * {
+  min-width: 0;
+}
+.rev-applied {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--rev-border);
+  border-radius: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.rev-applied span:last-child {
+  color: var(--rev-muted);
+  font-size: 12px;
+}
+.rev-navigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--rev-border);
+}
+.rev-navigation button[aria-current="page"] {
+  background: #1b2a3a;
+  color: white;
+  border-color: #1b2a3a;
+}
+.rev-empty p {
+  max-width: 76ch;
+}
+.rev-notice button {
+  margin: 8px 0 0 12px;
+}
+.rev-page .rev-chart-grid {
+  align-items: start;
+}
+.rev-page table {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .rev-navigation button {
+    flex: 1 1 135px;
+  }
+  .rev-page .rev-filters form > * {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .rev-applied {
+    font-size: 12px;
+  }
+  .rev-page .rev-header button {
+    width: 100%;
+  }
+  .rev-page .rev-pagination {
+    flex-wrap: wrap;
+  }
+}

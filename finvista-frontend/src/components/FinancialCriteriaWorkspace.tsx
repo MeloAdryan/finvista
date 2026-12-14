@@ -407,6 +407,9 @@ export default function FinancialCriteriaWorkspace({
               <button type="submit">Aplicar filtro</button>
             </div>
           </form>
+          {page === "receitas" && JSON.stringify(draft) !== JSON.stringify(applied) && (
+            <p role="status">Há alterações de filtro ainda não aplicadas. Os dados abaixo continuam no último critério confirmado. Clique em “Aplicar filtro” para atualizar ou “Cancelar” para descartar.</p>
+          )}
           <p className="fvf-filter-caption">
             {projection
               ? "Meses exibidos da projeção"

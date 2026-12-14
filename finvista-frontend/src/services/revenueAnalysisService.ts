@@ -98,6 +98,14 @@ export async function getRevenueAnalysis(
   )
     throw new Error("Resposta incompatível com o critério de receitas.");
   if (
+    filter.periodo === "PERSONALIZADO" &&
+    (data.intervalo.inicio !== filter.inicio ||
+      data.intervalo.fim !== filter.fim)
+  )
+    throw new Error(
+      "O período recebido não corresponde ao filtro aplicado. Atualize a consulta.",
+    );
+  if (
     !filter.consolidado &&
     (data.empresas.length !== 1 ||
       (filter.clienteId != null && data.empresas[0].id !== filter.clienteId))

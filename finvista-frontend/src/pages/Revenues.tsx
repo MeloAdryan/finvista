@@ -43,6 +43,12 @@ const monthLabel = (month: string) =>
     timeZone: "UTC",
   });
 const dateLabel = (date: string) => date.split("-").reverse().join("/");
+const sections = [
+  ["overview", "Visão geral"], ["reconciliation", "Conciliação"],
+  ["monthly", "Comparativos"], ["abc", "Ranking ABC"],
+  ["records", "Lançamentos"], ["classification", "Classificação"],
+] as const;
+type Section = (typeof sections)[number][0];
 const colors: Record<RevenueGroup, string> = {
   SERVICOS: "#159baf",
   PRODUTOS: "#d9822b",
@@ -51,6 +57,7 @@ const colors: Record<RevenueGroup, string> = {
 };
 export default function Revenues() {
   const filter = useContext(FinancialViewContext);
+  const [section, setSection] = useState<Section>("overview");
   const [packet, setPacket] = useState<{
     key: string;
     data: RevenueAnalysis;
@@ -194,7 +201,15 @@ export default function Revenues() {
       bruto: grossAvailable ? m.bruto : null,
       liquido: netAvailable ? m.liquido : null,
     })) ?? [];
-  const visibleMonthly = monthly.slice(-60);
+  const sourceMonths = new Set(data?.partes.map((p) => p.data.slice(0, 7)) ?? []);
+  const datedMonths = [...sourceMonths].sort();
+  const chartMonths = monthly.filter((m) => datedMonths.length > 0 && m.mes >= datedMonths[0] && m.mes <= datedMonths[datedMonths.length - 1]).map((m) => sourceMonths.has(m.mes) ? m : { ...m, valor: null, bruto: null, liquido: null, medio: null });
+  const visibleMonthly = chartMonths.slice(-60);
+  const reviewCategories = [...new Set(analysis?.operational.filter((p) =>
+    /\b(emprestimos?|financiamentos?|aplicacao|aplicacoes|resgates?|doacoes)\b/u.test(
+      p.categoria.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(),
+    ),
+  ).map((p) => p.categoria) ?? [])];
   const normalizedSearch = search
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -268,11 +283,7 @@ export default function Revenues() {
           Exportar recorte CSV
         </button>
       </header>
-      <p className="rev-notice">
-        Base financeira, sem identificação completa de notas fiscais ou vendas.
-        Os indicadores de bruto e líquido abaixo não substituem faturamento
-        fiscal, lucro ou apuração tributária.
-      </p>
+      <p className="rev-meta">Análise da base financeira disponível. Bruto e líquido financeiros não equivalem a faturamento fiscal ou lucro.</p>
       {error && (
         <div role="alert" className="rev-error">
           {error}
@@ -290,6 +301,11 @@ export default function Revenues() {
       {!data && !error && <p role="status">Carregando receitas…</p>}
       {data && analysis && (
         <>
+          <div className="rev-applied" role="status">
+            <strong>Dados exibidos: {criterionNames[data.filtro.criterio]}</strong>
+            <span>{dateLabel(data.intervalo.inicio)} a {dateLabel(data.intervalo.fim)} · {data.empresas.map((c) => c.nome).join(", ")}</span>
+            <span>Os controles de data e situação acima só alteram o relatório após “Aplicar filtro”.</span>
+          </div>
           <section
             className="rev-card rev-filters"
             aria-label="Filtros da análise de receitas"
@@ -370,25 +386,33 @@ export default function Revenues() {
               operacionais.
             </p>
           )}
+          <nav className="rev-navigation" aria-label="Seções de receitas">
+            {sections.map(([value, label]) => (
+              <button key={value} type="button" aria-current={section === value ? "page" : undefined}
+                onClick={() => setSection(value)}>{label}</button>
+            ))}
+          </nav>
+          {data.partes.length === 0 ? (
+            <section className="rev-card rev-empty" role="status">
+              <h2>Sem recebimentos disponíveis neste recorte</h2>
+              <p>Não há registros para calcular os indicadores. Isso não confirma receita zero nem importação completa.</p>
+              <p>Confira o critério de data, o período e a empresa. “Baixa — extrato importado” depende dos arquivos importados; não usa as baixas da API.</p>
+            </section>
+          ) : null}
+          {section === "overview" && data.partes.length > 0 && <>
           <div className="rev-kpis">
             {cards.map((card) => (
               <article className="rev-card" key={card.title}>
-                <h2>{card.title}</h2>
-                <strong>{brl(card.value)}</strong>
-                <p>{card.help}</p>
+                <h2>{card.title}</h2><strong>{brl(card.value)}</strong><p>{card.help}</p>
               </article>
             ))}
           </div>
-          <RevenueReconciliation
-            key={filter.criterio}
-            data={data}
-            selection={reconciliationSelection}
-          />
-          <RevenueMonthlyComparison
-            key={filter.criterio}
-            data={data}
-            selection={reconciliationSelection}
-          />
+          {reviewCategories.length > 0 && <aside className="rev-notice">
+            <strong>Revise a composição da receita operacional</strong>
+            <p>A regra atual inclui categorias que podem representar entradas não operacionais: {reviewCategories.join(", ")}.</p>
+            <p>O nome é apenas um alerta, não uma decisão contábil. Os valores foram preservados. Confira os lançamentos e a regra dos centros com o responsável pelos dados.</p>
+            <button type="button" onClick={() => { setSection("records"); setSearch(reviewCategories[0]); setPage(0); }}>Conferir lançamentos</button>
+          </aside>}
           {analysis.sourceGroups.find((g) => g.grupo === "NAO_CLASSIFICADA")!
             .valor !== 0 && (
             <p className="rev-notice">
@@ -400,14 +424,15 @@ export default function Revenues() {
               )}{" "}
               em categorias a classificar. Esses valores continuam no total
               operacional, sem serem presumidos como serviços ou produtos.
+              <button type="button" onClick={() => setSection("classification")}>Revisar classificação</button>
             </p>
           )}
           <div className="rev-chart-grid">
             <article className="rev-card">
-              <h2>Bruto e líquido por mês</h2>
+              <h2>{grossAvailable && netAvailable ? "Bruto e líquido por mês" : grossAvailable ? "Principal financeiro por mês" : "Recebimentos do extrato por mês"}</h2>
               <p>
                 Base {criterionNames[filter.criterio].toLowerCase()}. Meses sem
-                dados não comprovam importação completa.
+                dados não comprovam importação completa. O gráfico limita o eixo entre o primeiro e o último mês com registros na origem; lacunas ficam sem valor, não como receita zero.
               </p>
               <div
                 className="rev-chart"
@@ -440,7 +465,8 @@ export default function Revenues() {
                         radius={[3, 3, 0, 0]}
                       />
                     )}
-                    {netAvailable && (
+                    {filter.criterio === "BAIXA_EXTRATO" && <Bar name="Valor do extrato" dataKey="valor" fill="#159baf" />}
+                    {netAvailable && filter.criterio !== "BAIXA_EXTRATO" && (
                       <Line
                         name="Líquido financeiro"
                         dataKey="liquido"
@@ -507,7 +533,7 @@ export default function Revenues() {
                   <LineChart data={visibleMonthly}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="label" />
-                    <YAxis />
+                    <YAxis tickFormatter={(v) => Number(v).toLocaleString("pt-BR", { notation: "compact" })} />
                     <Tooltip
                       formatter={(v) => brl(v == null ? null : Number(v))}
                     />
@@ -522,19 +548,24 @@ export default function Revenues() {
                 </ResponsiveContainer>
               </div>
             </article>
-            <RevenueAbc
-              key={filter.criterio}
-              data={data}
-              selection={reconciliationSelection}
-            />
           </div>
-          {monthly.length > 60 && (
+          {chartMonths.length > 60 && (
             <p className="rev-meta">
               Os gráficos mostram os últimos 60 meses. A tabela mensal e o CSV
               mantêm o recorte completo.
             </p>
           )}
-          <details className="rev-card">
+          </>}
+          {section === "reconciliation" && data.partes.length > 0 && <RevenueReconciliation key={filter.criterio} data={data} selection={reconciliationSelection} />}
+          {section === "monthly" && data.partes.length > 0 && <RevenueMonthlyComparison key={filter.criterio} data={data} selection={reconciliationSelection} />}
+          {section === "abc" && data.partes.length > 0 && (
+            <RevenueAbc
+              key={filter.criterio}
+              data={data}
+              selection={reconciliationSelection}
+            />
+          )}
+          {section === "overview" && data.partes.length > 0 && <details className="rev-card">
             <summary>Resumo mensal e critérios de cálculo</summary>
             <div className="rev-table-wrap">
               <table>
@@ -602,8 +633,8 @@ export default function Revenues() {
                 </li>
               ))}
             </ul>
-          </details>
-          <section className="rev-card">
+          </details>}
+          {section === "records" && data.partes.length > 0 && <section className="rev-card">
             <h2>Lançamentos que compõem os valores</h2>
             <div className="rev-actions">
               <label>
@@ -708,7 +739,10 @@ export default function Revenues() {
                 Próxima
               </button>
             </div>
-          </section>
+          </section>}
+          {section === "classification" && <section className="rev-card">
+            <h2>Classificação das receitas</h2>
+            <p>Serviços, produtos e outras receitas dependem de uma classificação por categoria e empresa. Sem associação, o valor permanece “A classificar”, incluído no total operacional. Não atribuímos grupos pelo nome automaticamente.</p>
           {data.podeClassificar && data.empresas.length === 1 && (
             <RevenueClassificationSettings
               key={`${data.empresas[0].id}:${data.empresas[0].classificacao.versao ?? "nova"}`}
@@ -720,7 +754,7 @@ export default function Revenues() {
               onReload={() => setRevision((v) => v + 1)}
             />
           )}
-          {!data.podeClassificar && (
+          {(!data.podeClassificar || data.empresas.length > 1) && (
             <p className="rev-meta">
               A classificação é administrada por empresa.{" "}
               {data.empresas.length > 1
@@ -728,6 +762,7 @@ export default function Revenues() {
                 : "Consulte o administrador para ajustar os grupos."}
             </p>
           )}
+          </section>}
         </>
       )}
     </section>
