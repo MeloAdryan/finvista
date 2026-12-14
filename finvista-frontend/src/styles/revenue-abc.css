@@ -135,3 +135,26 @@
     min-height: 48px;
   }
 }
+
+.rev-abc-chart-key ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  font-size: 12px;
+}
+.rev-abc-chart-key li {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.rev-abc-chart-key strong {
+  color: var(--rev-muted);
+  margin-right: 6px;
+}
+@media (max-width: 600px) {
+  .rev-abc-chart-key ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

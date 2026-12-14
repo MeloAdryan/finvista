@@ -154,7 +154,8 @@ export default function RevenueAbc({
       : [];
   const chart = positives
     .slice(0, 15)
-    .map((row) => ({
+    .map((row, index) => ({
+      plot: index + 1,
       key: row.key,
       label:
         data.empresas.length > 1
@@ -350,21 +351,16 @@ export default function RevenueAbc({
                 <ResponsiveContainer width="100%" height="100%">
                   <ComposedChart
                     data={chart}
-                    margin={{ top: 15, right: 10, bottom: 48, left: 5 }}
+                    margin={{ top: 15, right: 10, bottom: 8, left: 5 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis
-                      dataKey="label"
+                      dataKey="plot"
+                      type="category"
                       interval="preserveStartEnd"
-                      angle={-20}
-                      textAnchor="end"
-                      height={65}
-                      tickFormatter={(value) => {
-                        const text = Array.from(String(value));
-                        return text.length > 22
-                          ? `${text.slice(0, 21).join("")}…`
-                          : text.join("");
-                      }}
+                      height={32}
+                      tickMargin={8}
+                      tickFormatter={(value) => `#${value}`}
                     />
                     <YAxis
                       yAxisId="money"
@@ -381,6 +377,7 @@ export default function RevenueAbc({
                       tickFormatter={(value) => `${value}%`}
                     />
                     <Tooltip
+                      labelFormatter={(value) => chart.find((row) => String(row.plot) === String(value))?.label ?? String(value)}
                       formatter={(value, name) =>
                         name === "Acumulado"
                           ? percent(value == null ? null : Number(value))
@@ -415,6 +412,11 @@ export default function RevenueAbc({
                   </ComposedChart>
                 </ResponsiveContainer>
               </div>
+              <p className="rev-meta">Os números identificam as categorias na ordem do gráfico. Consulte os nomes completos abaixo ou no detalhe ao passar sobre as barras.</p>
+              <details className="rev-abc-chart-key">
+                <summary>Ver nomes das categorias do gráfico</summary>
+                <ol>{chart.map((row) => <li key={row.key}><strong>#{row.plot}</strong> {row.label}</li>)}</ol>
+              </details>
               {positives.length > 15 && (
                 <p className="rev-meta">
                   O gráfico mostra as 15 maiores categorias. A linha pode não
