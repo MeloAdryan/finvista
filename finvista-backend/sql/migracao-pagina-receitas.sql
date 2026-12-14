@@ -1,0 +1,9 @@
+BEGIN;
+CREATE TABLE IF NOT EXISTS receita_categorias_config (
+  cliente_id BIGINT PRIMARY KEY REFERENCES clientes(id) ON DELETE CASCADE,
+  grupos_json TEXT NOT NULL DEFAULT '{}',
+  versao BIGINT NOT NULL DEFAULT 0,
+  alterado_em TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  alterado_por BIGINT
+);
+COMMIT;

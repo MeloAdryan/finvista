@@ -71,7 +71,15 @@ public class FinancialViewService {
     public record Linha(Long id, String documento, String descricao, String tipo, LocalDate data,
             LocalDate competencia, LocalDate vencimento, String categoria, String centro, BigDecimal valor,
             BigDecimal principalOriginal, BigDecimal principalRealizado, BigDecimal principalAberto,
-            BigDecimal liquidoRealizado, BigDecimal liquidoAberto, String movimentoId, String contaId, Boolean receitaIndicador) {
+            BigDecimal liquidoRealizado, BigDecimal liquidoAberto, String movimentoId, String contaId, Boolean receitaIndicador, boolean ajusteFinanceiro) {
+
+        public Linha(Long id,String documento,String descricao,String tipo,LocalDate data,LocalDate competencia,
+                LocalDate vencimento,String categoria,String centro,BigDecimal valor,BigDecimal principalOriginal,
+                BigDecimal principalRealizado,BigDecimal principalAberto,BigDecimal liquidoRealizado,
+                BigDecimal liquidoAberto,String movimentoId,String contaId,Boolean receitaIndicador) {
+            this(id,documento,descricao,tipo,data,competencia,vencimento,categoria,centro,valor,principalOriginal,
+                principalRealizado,principalAberto,liquidoRealizado,liquidoAberto,movimentoId,contaId,receitaIndicador,false);
+        }
 
         public Linha(Long id,String documento,String descricao,String tipo,LocalDate data,LocalDate competencia,
                 LocalDate vencimento,String categoria,String centro,BigDecimal valor,BigDecimal principalOriginal,
@@ -137,7 +145,7 @@ public class FinancialViewService {
         var linhas=r.linhas().stream().map(l->new Linha(l.id(),l.documento(),l.descricao(),l.tipo(),l.data(),
                 l.competencia(),l.vencimento(),l.categoria(),l.centro(),l.valor(),l.principalOriginal(),l.principalRealizado(),
                 l.principalAberto(),l.liquidoRealizado(),l.liquidoAberto(),l.movimentoId(),l.contaId(),
-                RevenueIndicatorPolicy.incluir(l.tipo(),l.centro(),regra))).toList();
+                RevenueIndicatorPolicy.incluir(l.tipo(),l.centro(),regra),l.ajusteFinanceiro())).toList();
         return new Resposta(r.clienteId(),r.filtro(),r.intervalo(),r.hoje(),r.totais(),r.serie(),linhas,r.exclusoes(),
                 r.categorias(),r.centros(),r.metas(),r.orcamentos(),r.baseValor(),r.aviso(),List.of(regra));
     }
@@ -357,7 +365,7 @@ public class FinancialViewService {
             }
             BigDecimal ajuste = m.valor().subtract(m.principal());
             if (ajuste.signum() != 0) {
-                todas.add(linha(m, "Ajustes financeiros (juros, multa, desconto e taxa)", "Sem centro de custo", ajuste));
+                todas.add(linha(m, "Ajustes financeiros (juros, multa, desconto e taxa)", "Sem centro de custo", ajuste, true));
             }
         }
         var categorias = todas.stream().map(Linha::categoria).distinct().sorted().toList();
@@ -501,9 +509,13 @@ public class FinancialViewService {
     }
 
     private static Linha linha(Movimento m, String categoria, String centro, BigDecimal valor) {
-        var t = m.origem();
-        return new Linha(t.getId(), t.getDocumentoReferencia(), t.getDescricao(), tipo(t), m.data(), t.getDataCompetencia(), t.getDataVencimento(), categoria, centro, valor,
-                t.getValor(), t.getValorRealizado(), t.getValorAberto(), t.getValorTotalRealizado(), t.getValorTotalAberto(), m.movimentoId(), m.contaId());
+        return linha(m,categoria,centro,valor,false);
+    }
+    private static Linha linha(Movimento m,String categoria,String centro,BigDecimal valor,boolean ajuste) {
+        var t=m.origem();
+        return new Linha(t.getId(),t.getDocumentoReferencia(),t.getDescricao(),tipo(t),m.data(),t.getDataCompetencia(),
+            t.getDataVencimento(),categoria,centro,valor,t.getValor(),t.getValorRealizado(),t.getValorAberto(),
+            t.getValorTotalRealizado(),t.getValorTotalAberto(),m.movimentoId(),m.contaId(),null,ajuste);
     }
 
     static boolean cruza(LocalDate a, LocalDate b, Faixa f) {

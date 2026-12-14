@@ -7,10 +7,10 @@ import java.util.Set;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-/** Matched by controller identity, so alternate URL encodings cannot bypass a string-prefix check. */
+
 public class PremiumAccessInterceptor implements HandlerInterceptor {
     private static final Set<Class<?>> PREMIUM = Set.of(
-        BudgetPipelineController.class,
+        BudgetPipelineController.class, TaxSimulationController.class,
         ProjectionController.class, ProjectionPlanningController.class,
         FinancialAlertsController.class, AlertCenterController.class, GroupPlanningController.class);
     private final PlanAccessService service;

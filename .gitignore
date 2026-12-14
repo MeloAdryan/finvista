@@ -25,3 +25,6 @@ finvista-frontend/dist/
 finvista-frontend/dist-ssr/
 # Massas manuais de teste de importacao
 arquivos-teste-importacao/
+
+# Calculadoras tributarias locais: fontes oficiais, SQLite e compilados
+/ferramentas/tributos-local/

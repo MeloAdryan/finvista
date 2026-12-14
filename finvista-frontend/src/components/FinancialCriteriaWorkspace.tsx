@@ -32,6 +32,7 @@ const supported = new Set([
   "fluxo-caixa",
   "centros-custo",
   "despesas",
+  "receitas",
   "orcamentos",
   "historico",
 ]);
@@ -76,7 +77,7 @@ export default function FinancialCriteriaWorkspace({
       ...applied,
       categoria: page === "dashboard" ? applied.categoria : "",
       categorias: page === "dashboard" ? applied.categorias : undefined,
-      situacoes: page === "dashboard" ? applied.situacoes : undefined,
+      situacoes: page === "dashboard" || page === "receitas" ? applied.situacoes : undefined,
       centros: undefined,
       centro: "",
       clienteId: consolidado ? undefined : clienteId,
@@ -102,7 +103,7 @@ export default function FinancialCriteriaWorkspace({
     [clienteId],
   );
   useEffect(() => {
-    if (!enabled || projection) return;
+    if (!enabled || projection || page === "receitas") return;
     const c = new AbortController();
     void getFinancialView(
       {
@@ -125,7 +126,7 @@ export default function FinancialCriteriaWorkspace({
           setError(e instanceof Error ? e.message : "Falha nos filtros.");
       });
     return () => c.abort();
-  }, [scopedFilter, enabled, projection]);
+  }, [scopedFilter, enabled, projection, page]);
   if (!enabled) return <>{children}</>;
   const baixa =
     draft.criterio === "BAIXA" || draft.criterio === "BAIXA_EXTRATO";
@@ -311,7 +312,7 @@ export default function FinancialCriteriaWorkspace({
               </>
             )}
             {!projection &&
-              (page === "dashboard" ? (
+              (page === "dashboard" || page === "receitas" ? (
                 <ChecklistFilter
                   label="Situação"
                   allLabel="Todas"

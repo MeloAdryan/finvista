@@ -1,6 +1,10 @@
 import { useCompanyPlan } from "./hooks/useCompanyPlan";
 import { PlanAccessContext } from "./contexts/planAccessContext";
-import { PremiumLock, PremiumGate, PremiumMenuInfo } from "./components/PremiumAccess";
+import {
+  PremiumLock,
+  PremiumGate,
+  PremiumMenuInfo,
+} from "./components/PremiumAccess";
 import "./styles/premium-access.css";
 import VisualThemeToggle from "./components/VisualThemeToggle";
 import FinancialCriteriaWorkspace from "./components/FinancialCriteriaWorkspace";
@@ -51,9 +55,11 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const AlertCenter = lazy(() => import("./pages/AlertCenter"));
 const SpendingGoals = lazy(() => import("./pages/SpendingGoals"));
 const ImportData = lazy(() => import("./pages/ImportData"));
+const TaxSimulation = lazy(() => import("./pages/TaxSimulation"));
 const Projection = lazy(() => import("./pages/Projection"));
 const CashFlow = lazy(() => import("./pages/CashFlow"));
 const CostCenters = lazy(() => import("./pages/CostCenters"));
+const Revenues = lazy(() => import("./pages/Revenues"));
 const Expenses = lazy(() => import("./pages/Expenses"));
 const Budgets = lazy(() => import("./pages/Budgets"));
 const GroupBudgets = lazy(() =>
@@ -73,7 +79,9 @@ type PaginaAtiva =
   | "alertas"
   | "centros-custo"
   | "metas"
+  | "tributos"
   | "projecao"
+  | "receitas"
   | "despesas"
   | "orcamentos"
   | "fluxo-caixa"
@@ -247,23 +255,27 @@ function App() {
         ? "dashboard"
         : location.pathname === "/alertas"
           ? "alertas"
-          : location.pathname === "/projecao"
-            ? "projecao"
-            : location.pathname === "/fluxo-caixa"
-              ? "fluxo-caixa"
-              : location.pathname === "/centros-custo"
-                ? "centros-custo"
+          : location.pathname === "/simulacao-tributaria"
+            ? "tributos"
+            : location.pathname === "/projecao"
+              ? "projecao"
+              : location.pathname === "/fluxo-caixa"
+                ? "fluxo-caixa"
+                : location.pathname === "/centros-custo"
+                  ? "centros-custo"
+                  : location.pathname === "/receitas"
+                  ? "receitas"
                 : location.pathname === "/despesas"
-                  ? "despesas"
-                  : location.pathname === "/orcamentos"
-                    ? "orcamentos"
-                    : location.pathname === "/conferencia-financeira"
-                      ? "conferencia"
-                      : location.pathname === "/historico"
-                        ? "historico"
-                        : location.pathname === "/importar"
-                          ? "importacao"
-                          : "metas";
+                    ? "despesas"
+                    : location.pathname === "/orcamentos"
+                      ? "orcamentos"
+                      : location.pathname === "/conferencia-financeira"
+                        ? "conferencia"
+                        : location.pathname === "/historico"
+                          ? "historico"
+                          : location.pathname === "/importar"
+                            ? "importacao"
+                            : "metas";
 
   const [sidebarRecolhida, setSidebarRecolhida] = useState(false);
 
@@ -500,9 +512,20 @@ function App() {
   };
 
   const [premiumMenu, setPremiumMenu] = useState<string | null>(null);
-  const acessoPlano = useCompanyPlan(usuario?.id, usuario?.perfil === "ADMIN", clienteAtual?.id,
-    visaoConsolidada && (empresasMenu?.length ?? 0) > 1, Boolean(usuario) && !verificandoCliente);
-  const paginaPremium = ["orcamentos", "projecao", "alertas", "conferencia"].includes(paginaAtiva);
+  const acessoPlano = useCompanyPlan(
+    usuario?.id,
+    usuario?.perfil === "ADMIN",
+    clienteAtual?.id,
+    visaoConsolidada && (empresasMenu?.length ?? 0) > 1,
+    Boolean(usuario) && !verificandoCliente,
+  );
+  const paginaPremium = [
+    "orcamentos",
+    "projecao",
+    "tributos",
+    "alertas",
+    "conferencia",
+  ].includes(paginaAtiva);
 
   if (verificandoSessao) {
     return <LoadingScreen key="sessao" />;
@@ -585,6 +608,7 @@ function App() {
   const paginaAceitaConsolidacao =
     paginaAtiva === "dashboard" ||
     paginaAtiva === "despesas" ||
+    paginaAtiva === "receitas" ||
     paginaAtiva === "fluxo-caixa" ||
     paginaAtiva === "centros-custo" ||
     paginaAtiva === "historico" ||
@@ -601,789 +625,1061 @@ function App() {
 
   return (
     <PlanAccessContext.Provider value={acessoPlano}>
-    <div
-      className={`finvista-app finvista-shell-v2 ${
-        sidebarRecolhida ? "finvista-app-sidebar-collapsed" : ""
-      }`}
-    >
-      <aside
-        id="finvista-sidebar"
-        ref={sidebarRef}
-        role={drawerOpen ? "dialog" : undefined}
-        aria-modal={drawerOpen ? true : undefined}
-        aria-label={drawerOpen ? "Menu principal" : "Menu lateral"}
-        inert={mobile && !drawerOpen}
-        className={`finvista-sidebar ${
-          menuMobileAberto ? "finvista-sidebar-mobile-open" : ""
+      <div
+        className={`finvista-app finvista-shell-v2 ${
+          sidebarRecolhida ? "finvista-app-sidebar-collapsed" : ""
         }`}
       >
-        <div className="finvista-sidebar-inner">
-          <button
-            type="button"
-            className="finvista-sidebar-toggle"
-            onClick={() => setSidebarRecolhida((valorAtual) => !valorAtual)}
-            aria-label={
-              sidebarRecolhida
-                ? "Expandir menu lateral"
-                : "Recolher menu lateral"
-            }
-            title={sidebarRecolhida ? "Expandir menu" : "Recolher menu"}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d={sidebarRecolhida ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
+        <aside
+          id="finvista-sidebar"
+          ref={sidebarRef}
+          role={drawerOpen ? "dialog" : undefined}
+          aria-modal={drawerOpen ? true : undefined}
+          aria-label={drawerOpen ? "Menu principal" : "Menu lateral"}
+          inert={mobile && !drawerOpen}
+          className={`finvista-sidebar ${
+            menuMobileAberto ? "finvista-sidebar-mobile-open" : ""
+          }`}
+        >
+          <div className="finvista-sidebar-inner">
+            <button
+              type="button"
+              className="finvista-sidebar-toggle"
+              onClick={() => setSidebarRecolhida((valorAtual) => !valorAtual)}
+              aria-label={
+                sidebarRecolhida
+                  ? "Expandir menu lateral"
+                  : "Recolher menu lateral"
+              }
+              title={sidebarRecolhida ? "Expandir menu" : "Recolher menu"}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d={sidebarRecolhida ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
+                />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              className="finvista-drawer-close"
+              aria-label="Fechar menu lateral"
+              onClick={fecharMenuMobile}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6L6 18" />
+              </svg>
+            </button>
+            <div className="finvista-brand">
+              <img
+                className="finvista-brand-image"
+                src={logoEscuro}
+                alt="FinVista — Financial Intelligence"
               />
-            </svg>
-          </button>
+              <img
+                className="finvista-brand-icon"
+                src={marcaIcone}
+                alt="FinVista"
+              />
+            </div>
 
-          <button
-            type="button"
-            className="finvista-drawer-close"
-            aria-label="Fechar menu lateral"
-            onClick={fecharMenuMobile}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
-          </button>
-          <div className="finvista-brand">
-            <img
-              className="finvista-brand-image"
-              src={logoEscuro}
-              alt="FinVista — Financial Intelligence"
-            />
-            <img
-              className="finvista-brand-icon"
-              src={marcaIcone}
-              alt="FinVista"
-            />
-          </div>
+            {(!sidebarRecolhida || mobile) &&
+              empresasMenu &&
+              empresasMenu.length > 1 && (
+                <details
+                  ref={menuEmpresas}
+                  className="finvista-company-selector"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && event.currentTarget.open) {
+                      event.stopPropagation();
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary")?.focus();
+                    }
+                  }}
+                >
+                  <summary>
+                    <span
+                      className="finvista-company-avatar"
+                      aria-hidden="true"
+                    >
+                      {consolidadoAtivo
+                        ? "F"
+                        : iniciaisEmpresa(empresaDoSeletor?.nome ?? "") || "F"}
+                    </span>
+                    <span className="finvista-company-caption">
+                      <strong>
+                        {consolidadoAtivo
+                          ? `${empresasMenu.length} empresas`
+                          : (empresaDoSeletor?.nome ?? "Selecionar empresa")}
+                      </strong>
+                      <small>
+                        {consolidadoAtivo
+                          ? "Visão consolidada do grupo"
+                          : "Empresa ativa"}
+                      </small>
+                    </span>
+                    <span
+                      className="finvista-company-chevron"
+                      aria-hidden="true"
+                    >
+                      ⌄
+                    </span>
+                  </summary>
+                  <div className="finvista-company-options">
+                    <small>Empresas</small>
+                    {trocandoEmpresa && <p role="status">Trocando empresa…</p>}
+                    {erroEmpresa && <p role="alert">{erroEmpresa}</p>}
+                    <button
+                      type="button"
+                      className="finvista-company-all"
+                      disabled={trocandoEmpresa}
+                      aria-current={consolidadoAtivo ? "true" : undefined}
+                      onClick={() => {
+                        setVisaoConsolidada(true);
+                        salvarEscopoEmpresas(usuario.id, {
+                          modo: "todas",
+                          usuarioAtendido,
+                        });
+                        if (menuEmpresas.current)
+                          menuEmpresas.current.open = false;
+                        setMenuMobileAberto(false);
+                      }}
+                    >
+                      <span aria-hidden="true">▦</span>
+                      <span>Todas as empresas</span>
+                      {consolidadoAtivo && <span aria-hidden="true">✓</span>}
+                    </button>
+                    {empresasMenu.map((empresa) => {
+                      const ativa =
+                        !consolidadoAtivo && empresa.id === clienteAtual?.id;
+                      return (
+                        <button
+                          type="button"
+                          key={empresa.id}
+                          disabled={trocandoEmpresa}
+                          aria-current={ativa ? "true" : undefined}
+                          onClick={() => void trocarEmpresaMenu(empresa)}
+                        >
+                          <span aria-hidden="true">
+                            {iniciaisEmpresa(empresa.nome)}
+                          </span>
+                          <span>{empresa.nome}</span>
+                          {ativa && <span aria-hidden="true">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
 
-          {(!sidebarRecolhida || mobile) &&
-            empresasMenu &&
-            empresasMenu.length > 1 && (
-              <details
-                ref={menuEmpresas}
-                className="finvista-company-selector"
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && event.currentTarget.open) {
-                    event.stopPropagation();
-                    event.currentTarget.open = false;
-                    event.currentTarget.querySelector("summary")?.focus();
-                  }
+            <div className="finvista-sidebar-divider" />
+
+            <nav
+              className="finvista-navigation"
+              aria-label="Navegação principal"
+              onClickCapture={(event) => {
+                if (
+                  event.target instanceof Element &&
+                  event.target.closest("a[href]")
+                )
+                  setPremiumMenu(null);
+              }}
+            >
+              <span className="finvista-navigation-label">ANÁLISE</span>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "dashboard" ? "finvista-nav-item-active" : ""
+                }`}
+                href="/dashboard"
+                aria-label="Painel executivo"
+                title="Painel executivo"
+                aria-current={paginaAtiva === "dashboard" ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  abrirDashboard();
                 }}
               >
-                <summary>
-                  <span className="finvista-company-avatar" aria-hidden="true">
-                    {consolidadoAtivo
-                      ? "F"
-                      : iniciaisEmpresa(empresaDoSeletor?.nome ?? "") || "F"}
-                  </span>
-                  <span className="finvista-company-caption">
-                    <strong>
-                      {consolidadoAtivo
-                        ? `${empresasMenu.length} empresas`
-                        : (empresaDoSeletor?.nome ?? "Selecionar empresa")}
-                    </strong>
-                    <small>
-                      {consolidadoAtivo
-                        ? "Visão consolidada do grupo"
-                        : "Empresa ativa"}
-                    </small>
-                  </span>
-                  <span className="finvista-company-chevron" aria-hidden="true">
-                    ⌄
-                  </span>
-                </summary>
-                <div className="finvista-company-options">
-                  <small>Empresas</small>
-                  {trocandoEmpresa && <p role="status">Trocando empresa…</p>}
-                  {erroEmpresa && <p role="alert">{erroEmpresa}</p>}
-                  <button
-                    type="button"
-                    className="finvista-company-all"
-                    disabled={trocandoEmpresa}
-                    aria-current={consolidadoAtivo ? "true" : undefined}
-                    onClick={() => {
-                      setVisaoConsolidada(true);
-                      salvarEscopoEmpresas(usuario.id, {
-                        modo: "todas",
-                        usuarioAtendido,
-                      });
-                      if (menuEmpresas.current)
-                        menuEmpresas.current.open = false;
-                      setMenuMobileAberto(false);
-                    }}
-                  >
-                    <span aria-hidden="true">▦</span>
-                    <span>Todas as empresas</span>
-                    {consolidadoAtivo && <span aria-hidden="true">✓</span>}
-                  </button>
-                  {empresasMenu.map((empresa) => {
-                    const ativa =
-                      !consolidadoAtivo && empresa.id === clienteAtual?.id;
-                    return (
-                      <button
-                        type="button"
-                        key={empresa.id}
-                        disabled={trocandoEmpresa}
-                        aria-current={ativa ? "true" : undefined}
-                        onClick={() => void trocarEmpresaMenu(empresa)}
-                      >
-                        <span aria-hidden="true">
-                          {iniciaisEmpresa(empresa.nome)}
-                        </span>
-                        <span>{empresa.nome}</span>
-                        {ativa && <span aria-hidden="true">✓</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </details>
-            )}
-
-          <div className="finvista-sidebar-divider" />
-
-          <nav className="finvista-navigation" aria-label="Navegação principal"
-            onClickCapture={event=>{
-              if (event.target instanceof Element && event.target.closest("a[href]")) setPremiumMenu(null);
-            }}>
-            <span className="finvista-navigation-label">ANÁLISE</span>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "dashboard" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/dashboard"
-              aria-label="Painel executivo"
-              title="Painel executivo"
-              aria-current={paginaAtiva === "dashboard" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                abrirDashboard();
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <DashboardIcon />
-              </span>
-
-              <span>Painel executivo</span>
-            </a>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "fluxo-caixa" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/fluxo-caixa"
-              aria-label="Fluxo de caixa"
-              title="Fluxo de caixa"
-              aria-current={paginaAtiva === "fluxo-caixa" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/fluxo-caixa");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <CashFlowIcon />
-              </span>
-
-              <span>Fluxo de caixa</span>
-            </a>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "despesas" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/despesas"
-              aria-label="Despesas"
-              title="Despesas"
-              aria-current={paginaAtiva === "despesas" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/despesas");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <ExpenseIcon />
-              </span>
-
-              <span>Despesas</span>
-            </a>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "centros-custo"
-                  ? "finvista-nav-item-active"
-                  : ""
-              }`}
-              href="/centros-custo"
-              aria-label="Centros de custo"
-              title="Centros de custo"
-              aria-current={
-                paginaAtiva === "centros-custo" ? "page" : undefined
-              }
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/centros-custo");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <CostCenterIcon />
-              </span>
-
-              <span>Centros de custo</span>
-            </a>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "historico" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/historico"
-              aria-label="Histórico"
-              title="Histórico"
-              aria-current={paginaAtiva === "historico" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/historico");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <HistoryIcon />
-              </span>
-
-              <span>Histórico</span>
-            </a>
-
-            <span className="finvista-navigation-label finvista-navigation-group">
-              PLANEJAMENTO
-            </span>
-
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "metas" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/metas"
-              aria-label="Metas"
-              title="Metas"
-              aria-current={paginaAtiva === "metas" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                abrirMetas();
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <GoalsIcon />
-              </span>
-
-              <span>Metas</span>
-            </a>
-
-            <div className="fv-premium-nav-row">
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "orcamentos" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/orcamentos"
-              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Orçamentos · Premium" : "Orçamentos"}
-              title="Orçamentos"
-              aria-current={paginaAtiva === "orcamentos" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/orcamentos");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <BudgetIcon />
-              </span>
-
-              <span className="fv-premium-nav-name">Orçamentos</span>
-
-            </a>
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
-                aria-label="Conhecer Premium: Orçamentos" aria-expanded={premiumMenu === "/orcamentos"}
-                aria-controls={premiumMenu === "/orcamentos" ? "premium-menu-orcamentos" : undefined}
-                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/orcamentos" ? null : "/orcamentos");}}>
-                <PremiumLock/>
-              </button>}
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/orcamentos" &&
-                <PremiumMenuInfo id="premium-menu-orcamentos" onClose={()=>setPremiumMenu(null)}/>}
-            </div>
-
-            <div className="fv-premium-nav-row">
-            <a
-              className={`finvista-nav-item ${
-                paginaAtiva === "projecao" ? "finvista-nav-item-active" : ""
-              }`}
-              href="/projecao"
-              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Projeção · Premium" : "Projeção"}
-              title="Projeção"
-              aria-current={paginaAtiva === "projecao" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-
-                fecharMenuMobile();
-
-                navigate("/projecao");
-
-                window.scrollTo({
-                  top: 0,
-
-                  behavior: "smooth",
-                });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <ProjectionIcon />
-              </span>
-
-              <span className="fv-premium-nav-name">Projeção</span>
-
-            </a>
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
-                aria-label="Conhecer Premium: Projeção" aria-expanded={premiumMenu === "/projecao"}
-                aria-controls={premiumMenu === "/projecao" ? "premium-menu-projecao" : undefined}
-                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/projecao" ? null : "/projecao");}}>
-                <PremiumLock/>
-              </button>}
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/projecao" &&
-                <PremiumMenuInfo id="premium-menu-projecao" onClose={()=>setPremiumMenu(null)}/>}
-            </div>
-
-            <span className="finvista-navigation-label finvista-navigation-group">
-              CONTROLE
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <small className="fv-premium-label">PREMIUM</small>}
-            </span>
-
-            <div className="fv-premium-nav-row">
-            <a
-              className={`finvista-nav-item ${paginaAtiva === "alertas" ? "finvista-nav-item-active" : ""}`}
-              href="/alertas"
-              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Central de alertas · Premium" : "Central de alertas"}
-              title="Central de alertas"
-              aria-current={paginaAtiva === "alertas" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                setMenuMobileAberto(false);
-                navigate("/alertas");
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Z" />
-                  <path d="M9 20h6" />
-                </svg>
-              </span>
-              <span className="fv-premium-nav-name">Central de alertas</span>
-
-            </a>
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
-                aria-label="Conhecer Premium: Central de alertas" aria-expanded={premiumMenu === "/alertas"}
-                aria-controls={premiumMenu === "/alertas" ? "premium-menu-alertas" : undefined}
-                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/alertas" ? null : "/alertas");}}>
-                <PremiumLock/>
-              </button>}
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/alertas" &&
-                <PremiumMenuInfo id="premium-menu-alertas" onClose={()=>setPremiumMenu(null)}/>}
-            </div>
-
-            <div className="fv-premium-nav-row">
-            <a
-              className={`finvista-nav-item ${paginaAtiva === "conferencia" ? "finvista-nav-item-active" : ""}`}
-              href="/conferencia-financeira"
-              aria-label={!acessoPlano.loading && !acessoPlano.error && !acessoPlano.premium ? "Conferência financeira · Premium" : "Conferência financeira"}
-              title="Conferência financeira"
-              aria-current={paginaAtiva === "conferencia" ? "page" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                fecharMenuMobile();
-                navigate("/conferencia-financeira");
-                window.scrollTo({ top: 0 });
-              }}
-            >
-              <span className="finvista-nav-icon">
-                <ReconciliationIcon />
-              </span>
-              <span className="fv-premium-nav-name">Conferência financeira</span>
-
-            </a>
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && <button type="button" className="fv-premium-menu-trigger"
-                aria-label="Conhecer Premium: Conferência financeira" aria-expanded={premiumMenu === "/conferencia-financeira"}
-                aria-controls={premiumMenu === "/conferencia-financeira" ? "premium-menu-conferencia-financeira" : undefined}
-                onClick={()=>{setSidebarRecolhida(false);setPremiumMenu(current=>current === "/conferencia-financeira" ? null : "/conferencia-financeira");}}>
-                <PremiumLock/>
-              </button>}
-              {!acessoPlano.premium && !acessoPlano.loading && !acessoPlano.error && premiumMenu === "/conferencia-financeira" &&
-                <PremiumMenuInfo id="premium-menu-conferencia-financeira" onClose={()=>setPremiumMenu(null)}/>}
-            </div>
-
-            {usuarioAdmin && (
-              <>
-                <span className="finvista-navigation-label finvista-navigation-group">
-                  GESTÃO
+                <span className="finvista-nav-icon">
+                  <DashboardIcon />
                 </span>
 
+                <span>Painel executivo</span>
+              </a>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "fluxo-caixa"
+                    ? "finvista-nav-item-active"
+                    : ""
+                }`}
+                href="/fluxo-caixa"
+                aria-label="Fluxo de caixa"
+                title="Fluxo de caixa"
+                aria-current={
+                  paginaAtiva === "fluxo-caixa" ? "page" : undefined
+                }
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  fecharMenuMobile();
+
+                  navigate("/fluxo-caixa");
+
+                  window.scrollTo({
+                    top: 0,
+
+                    behavior: "smooth",
+                  });
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <CashFlowIcon />
+                </span>
+
+                <span>Fluxo de caixa</span>
+              </a>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "receitas" ? "finvista-nav-item-active" : ""
+                }`}
+                href="/receitas"
+                aria-label="Receitas"
+                title="Receitas"
+                aria-current={paginaAtiva === "receitas" ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  fecharMenuMobile();
+
+                  navigate("/receitas");
+
+                  window.scrollTo({
+                    top: 0,
+
+                    behavior: "smooth",
+                  });
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <ExpenseIcon />
+                </span>
+
+                <span>Receitas</span>
+              </a>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "despesas" ? "finvista-nav-item-active" : ""
+                }`}
+                href="/despesas"
+                aria-label="Despesas"
+                title="Despesas"
+                aria-current={paginaAtiva === "despesas" ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  fecharMenuMobile();
+
+                  navigate("/despesas");
+
+                  window.scrollTo({
+                    top: 0,
+
+                    behavior: "smooth",
+                  });
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <ExpenseIcon />
+                </span>
+
+                <span>Despesas</span>
+              </a>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "centros-custo"
+                    ? "finvista-nav-item-active"
+                    : ""
+                }`}
+                href="/centros-custo"
+                aria-label="Centros de custo"
+                title="Centros de custo"
+                aria-current={
+                  paginaAtiva === "centros-custo" ? "page" : undefined
+                }
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  fecharMenuMobile();
+
+                  navigate("/centros-custo");
+
+                  window.scrollTo({
+                    top: 0,
+
+                    behavior: "smooth",
+                  });
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <CostCenterIcon />
+                </span>
+
+                <span>Centros de custo</span>
+              </a>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "historico" ? "finvista-nav-item-active" : ""
+                }`}
+                href="/historico"
+                aria-label="Histórico"
+                title="Histórico"
+                aria-current={paginaAtiva === "historico" ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  fecharMenuMobile();
+
+                  navigate("/historico");
+
+                  window.scrollTo({
+                    top: 0,
+
+                    behavior: "smooth",
+                  });
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <HistoryIcon />
+                </span>
+
+                <span>Histórico</span>
+              </a>
+
+              <span className="finvista-navigation-label finvista-navigation-group">
+                PLANEJAMENTO
+              </span>
+
+              <a
+                className={`finvista-nav-item ${
+                  paginaAtiva === "metas" ? "finvista-nav-item-active" : ""
+                }`}
+                href="/metas"
+                aria-label="Metas"
+                title="Metas"
+                aria-current={paginaAtiva === "metas" ? "page" : undefined}
+                onClick={(event) => {
+                  event.preventDefault();
+
+                  abrirMetas();
+                }}
+              >
+                <span className="finvista-nav-icon">
+                  <GoalsIcon />
+                </span>
+
+                <span>Metas</span>
+              </a>
+
+              <div className="fv-premium-nav-row">
                 <a
                   className={`finvista-nav-item ${
-                    paginaAtiva === "importacao"
+                    paginaAtiva === "orcamentos"
                       ? "finvista-nav-item-active"
                       : ""
                   }`}
-                  href="/importar"
-                  aria-label="Importar dados"
-                  title="Importar dados"
+                  href="/orcamentos"
+                  aria-label={
+                    !acessoPlano.loading &&
+                    !acessoPlano.error &&
+                    !acessoPlano.premium
+                      ? "Orçamentos · Premium"
+                      : "Orçamentos"
+                  }
+                  title="Orçamentos"
                   aria-current={
-                    paginaAtiva === "importacao" ? "page" : undefined
+                    paginaAtiva === "orcamentos" ? "page" : undefined
                   }
                   onClick={(event) => {
                     event.preventDefault();
 
-                    abrirImportacao();
+                    fecharMenuMobile();
+
+                    navigate("/orcamentos");
+
+                    window.scrollTo({
+                      top: 0,
+
+                      behavior: "smooth",
+                    });
                   }}
                 >
                   <span className="finvista-nav-icon">
-                    <ImportIcon />
+                    <BudgetIcon />
                   </span>
 
-                  <span>Importar dados</span>
+                  <span className="fv-premium-nav-name">Orçamentos</span>
                 </a>
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <button
+                      type="button"
+                      className="fv-premium-menu-trigger"
+                      aria-label="Conhecer Premium: Orçamentos"
+                      aria-expanded={premiumMenu === "/orcamentos"}
+                      aria-controls={
+                        premiumMenu === "/orcamentos"
+                          ? "premium-menu-orcamentos"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setSidebarRecolhida(false);
+                        setPremiumMenu((current) =>
+                          current === "/orcamentos" ? null : "/orcamentos",
+                        );
+                      }}
+                    >
+                      <PremiumLock />
+                    </button>
+                  )}
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error &&
+                  premiumMenu === "/orcamentos" && (
+                    <PremiumMenuInfo
+                      id="premium-menu-orcamentos"
+                      onClose={() => setPremiumMenu(null)}
+                    />
+                  )}
+              </div>
 
+              <div className="fv-premium-nav-row">
                 <a
-                  className={`finvista-nav-item ${paginaAtiva === "cadastros" ? "finvista-nav-item-active" : ""}`}
-                  href="/admin/cadastros"
-                  aria-label="Clientes e usuários"
-                  title="Clientes e usuários"
+                  className={`finvista-nav-item ${
+                    paginaAtiva === "projecao" ? "finvista-nav-item-active" : ""
+                  }`}
+                  href="/projecao"
+                  aria-label={
+                    !acessoPlano.loading &&
+                    !acessoPlano.error &&
+                    !acessoPlano.premium
+                      ? "Projeção · Premium"
+                      : "Projeção"
+                  }
+                  title="Projeção"
+                  aria-current={paginaAtiva === "projecao" ? "page" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+
+                    fecharMenuMobile();
+
+                    navigate("/projecao");
+
+                    window.scrollTo({
+                      top: 0,
+
+                      behavior: "smooth",
+                    });
+                  }}
+                >
+                  <span className="finvista-nav-icon">
+                    <ProjectionIcon />
+                  </span>
+
+                  <span className="fv-premium-nav-name">Projeção</span>
+                </a>
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <button
+                      type="button"
+                      className="fv-premium-menu-trigger"
+                      aria-label="Conhecer Premium: Projeção"
+                      aria-expanded={premiumMenu === "/projecao"}
+                      aria-controls={
+                        premiumMenu === "/projecao"
+                          ? "premium-menu-projecao"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setSidebarRecolhida(false);
+                        setPremiumMenu((current) =>
+                          current === "/projecao" ? null : "/projecao",
+                        );
+                      }}
+                    >
+                      <PremiumLock />
+                    </button>
+                  )}
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error &&
+                  premiumMenu === "/projecao" && (
+                    <PremiumMenuInfo
+                      id="premium-menu-projecao"
+                      onClose={() => setPremiumMenu(null)}
+                    />
+                  )}
+              </div>
+
+              <div className="fv-premium-nav-row">
+                <a
+                  className={`finvista-nav-item ${
+                    paginaAtiva === "tributos" ? "finvista-nav-item-active" : ""
+                  }`}
+                  href="/simulacao-tributaria"
+                  aria-label={
+                    !acessoPlano.loading &&
+                    !acessoPlano.error &&
+                    !acessoPlano.premium
+                      ? "Simulação tributária · Premium"
+                      : "Simulação tributária"
+                  }
+                  title="Simulação tributária"
+                  aria-current={paginaAtiva === "tributos" ? "page" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+
+                    fecharMenuMobile();
+
+                    navigate("/simulacao-tributaria");
+
+                    window.scrollTo({
+                      top: 0,
+
+                      behavior: "smooth",
+                    });
+                  }}
+                >
+                  <span className="finvista-nav-icon">
+                    <ProjectionIcon />
+                  </span>
+
+                  <span className="fv-premium-nav-name">
+                    Simulação tributária
+                  </span>
+                </a>
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <button
+                      type="button"
+                      className="fv-premium-menu-trigger"
+                      aria-label="Conhecer Premium: Simulação tributária"
+                      aria-expanded={premiumMenu === "/simulacao-tributaria"}
+                      aria-controls={
+                        premiumMenu === "/simulacao-tributaria"
+                          ? "premium-menu-tributos"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setSidebarRecolhida(false);
+                        setPremiumMenu((current) =>
+                          current === "/simulacao-tributaria"
+                            ? null
+                            : "/simulacao-tributaria",
+                        );
+                      }}
+                    >
+                      <PremiumLock />
+                    </button>
+                  )}
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error &&
+                  premiumMenu === "/simulacao-tributaria" && (
+                    <PremiumMenuInfo
+                      id="premium-menu-tributos"
+                      onClose={() => setPremiumMenu(null)}
+                    />
+                  )}
+              </div>
+
+              <span className="finvista-navigation-label finvista-navigation-group">
+                CONTROLE
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <small className="fv-premium-label">PREMIUM</small>
+                  )}
+              </span>
+
+              <div className="fv-premium-nav-row">
+                <a
+                  className={`finvista-nav-item ${paginaAtiva === "alertas" ? "finvista-nav-item-active" : ""}`}
+                  href="/alertas"
+                  aria-label={
+                    !acessoPlano.loading &&
+                    !acessoPlano.error &&
+                    !acessoPlano.premium
+                      ? "Central de alertas · Premium"
+                      : "Central de alertas"
+                  }
+                  title="Central de alertas"
+                  aria-current={paginaAtiva === "alertas" ? "page" : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    setMenuMobileAberto(false);
+                    navigate("/alertas");
+                  }}
+                >
+                  <span className="finvista-nav-icon">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 3a6 6 0 0 0-6 6v5l-2 3h16l-2-3V9a6 6 0 0 0-6-6Z" />
+                      <path d="M9 20h6" />
+                    </svg>
+                  </span>
+                  <span className="fv-premium-nav-name">
+                    Central de alertas
+                  </span>
+                </a>
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <button
+                      type="button"
+                      className="fv-premium-menu-trigger"
+                      aria-label="Conhecer Premium: Central de alertas"
+                      aria-expanded={premiumMenu === "/alertas"}
+                      aria-controls={
+                        premiumMenu === "/alertas"
+                          ? "premium-menu-alertas"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setSidebarRecolhida(false);
+                        setPremiumMenu((current) =>
+                          current === "/alertas" ? null : "/alertas",
+                        );
+                      }}
+                    >
+                      <PremiumLock />
+                    </button>
+                  )}
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error &&
+                  premiumMenu === "/alertas" && (
+                    <PremiumMenuInfo
+                      id="premium-menu-alertas"
+                      onClose={() => setPremiumMenu(null)}
+                    />
+                  )}
+              </div>
+
+              <div className="fv-premium-nav-row">
+                <a
+                  className={`finvista-nav-item ${paginaAtiva === "conferencia" ? "finvista-nav-item-active" : ""}`}
+                  href="/conferencia-financeira"
+                  aria-label={
+                    !acessoPlano.loading &&
+                    !acessoPlano.error &&
+                    !acessoPlano.premium
+                      ? "Conferência financeira · Premium"
+                      : "Conferência financeira"
+                  }
+                  title="Conferência financeira"
                   aria-current={
-                    paginaAtiva === "cadastros" ? "page" : undefined
+                    paginaAtiva === "conferencia" ? "page" : undefined
                   }
                   onClick={(event) => {
                     event.preventDefault();
                     fecharMenuMobile();
-                    navigate("/admin/cadastros");
+                    navigate("/conferencia-financeira");
                     window.scrollTo({ top: 0 });
                   }}
                 >
                   <span className="finvista-nav-icon">
-                    <ClientsIcon />
+                    <ReconciliationIcon />
                   </span>
-                  <span>Clientes e usuários</span>
+                  <span className="fv-premium-nav-name">
+                    Conferência financeira
+                  </span>
                 </a>
-              </>
-            )}
-          </nav>
-
-          <div className="finvista-sidebar-bottom">
-            <div
-              className="finvista-sidebar-user"
-              role="group"
-              aria-label={`Usuário: ${usuario.nome}`}
-              title={usuario.nome}
-            >
-              <span className="finvista-user-avatar" aria-hidden="true">
-                {usuario.nome.trim().charAt(0).toUpperCase()}
-              </span>
-              <div className="finvista-user-info">
-                <strong title={usuario.nome}>{usuario.nome}</strong>
-                <span>{usuarioAdmin ? "Administrador" : "Cliente"}</span>
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error && (
+                    <button
+                      type="button"
+                      className="fv-premium-menu-trigger"
+                      aria-label="Conhecer Premium: Conferência financeira"
+                      aria-expanded={premiumMenu === "/conferencia-financeira"}
+                      aria-controls={
+                        premiumMenu === "/conferencia-financeira"
+                          ? "premium-menu-conferencia-financeira"
+                          : undefined
+                      }
+                      onClick={() => {
+                        setSidebarRecolhida(false);
+                        setPremiumMenu((current) =>
+                          current === "/conferencia-financeira"
+                            ? null
+                            : "/conferencia-financeira",
+                        );
+                      }}
+                    >
+                      <PremiumLock />
+                    </button>
+                  )}
+                {!acessoPlano.premium &&
+                  !acessoPlano.loading &&
+                  !acessoPlano.error &&
+                  premiumMenu === "/conferencia-financeira" && (
+                    <PremiumMenuInfo
+                      id="premium-menu-conferencia-financeira"
+                      onClose={() => setPremiumMenu(null)}
+                    />
+                  )}
               </div>
-            </div>
-            <button
-              type="button"
-              className="finvista-sidebar-logout"
-              onClick={() => {
-                void realizarLogout();
-              }}
-              title="Sair do FinVista"
-              aria-label="Sair do FinVista"
-            >
-              <LogoutIcon />
-              <span>Sair</span>
-            </button>
-          </div>
-        </div>
-      </aside>
 
-      {drawerOpen && (
-        <button
-          type="button"
-          className="finvista-mobile-overlay"
-          onClick={fecharMenuMobile}
-          aria-label="Fechar menu"
-        />
-      )}
+              {usuarioAdmin && (
+                <>
+                  <span className="finvista-navigation-label finvista-navigation-group">
+                    GESTÃO
+                  </span>
 
-      <div className="finvista-workspace" inert={drawerOpen}>
-        <header className="finvista-topbar">
-          <div className="finvista-topbar-left">
-            <button
-              type="button"
-              className="finvista-mobile-menu-button"
-              onClick={() => setMenuMobileAberto((valorAtual) => !valorAtual)}
-              aria-label={menuMobileAberto ? "Fechar menu" : "Abrir menu"}
-              aria-expanded={drawerOpen}
-              aria-controls="finvista-sidebar"
-            >
-              <span />
+                  <a
+                    className={`finvista-nav-item ${
+                      paginaAtiva === "importacao"
+                        ? "finvista-nav-item-active"
+                        : ""
+                    }`}
+                    href="/importar"
+                    aria-label="Importar dados"
+                    title="Importar dados"
+                    aria-current={
+                      paginaAtiva === "importacao" ? "page" : undefined
+                    }
+                    onClick={(event) => {
+                      event.preventDefault();
 
-              <span />
+                      abrirImportacao();
+                    }}
+                  >
+                    <span className="finvista-nav-icon">
+                      <ImportIcon />
+                    </span>
 
-              <span />
-            </button>
+                    <span>Importar dados</span>
+                  </a>
 
-            <nav className="finvista-breadcrumb" aria-label="Caminho da página">
-              <span>FinVista</span>
-              <span aria-hidden="true">›</span>
-              <span aria-current="page">
-                {paginaAtiva === "cadastros"
-                  ? "Clientes e usuários"
-                  : paginaAtiva === "dashboard"
-                    ? "Painel executivo"
-                    : paginaAtiva === "alertas"
-                      ? "Central de Alertas"
-                      : paginaAtiva === "metas"
-                        ? "Metas financeiras"
-                        : paginaAtiva === "projecao"
-                          ? "Projeção financeira"
-                          : paginaAtiva === "fluxo-caixa"
-                            ? "Fluxo de caixa"
-                            : paginaAtiva === "centros-custo"
-                              ? "Centros de custo"
-                              : paginaAtiva === "despesas"
-                                ? "Despesas"
-                                : paginaAtiva === "orcamentos"
-                                  ? "Orçamentos"
-                                  : paginaAtiva === "historico"
-                                    ? "Histórico"
-                                    : "Importação de dados"}
-              </span>
+                  <a
+                    className={`finvista-nav-item ${paginaAtiva === "cadastros" ? "finvista-nav-item-active" : ""}`}
+                    href="/admin/cadastros"
+                    aria-label="Clientes e usuários"
+                    title="Clientes e usuários"
+                    aria-current={
+                      paginaAtiva === "cadastros" ? "page" : undefined
+                    }
+                    onClick={(event) => {
+                      event.preventDefault();
+                      fecharMenuMobile();
+                      navigate("/admin/cadastros");
+                      window.scrollTo({ top: 0 });
+                    }}
+                  >
+                    <span className="finvista-nav-icon">
+                      <ClientsIcon />
+                    </span>
+                    <span>Clientes e usuários</span>
+                  </a>
+                </>
+              )}
             </nav>
 
-          </div>
-
-          <div className="finvista-topbar-actions">
-            <VisualThemeToggle />
-            <span
-              className="finvista-data-badge"
-              title="Base de dados do FinVista"
-            >
-              <i aria-hidden="true" />
-              Dados do FinVista
-            </span>
-            <span
-              className="finvista-reference-badge"
-              hidden={[
-                "dashboard",
-                "metas",
-                "projecao",
-                "fluxo-caixa",
-                "centros-custo",
-                "despesas",
-                "orcamentos",
-                "historico",
-                "conferencia",
-              ].includes(paginaAtiva)}
-              title="Referência financeira da empresa; os filtros permanecem em cada página"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="5" width="18" height="16" rx="2" />
-                <path d="M7 3v4M17 3v4M3 10h18" />
-              </svg>
-              <span className="finvista-reference-label">Referência:</span>{" "}
-              {referenciaFinanceira?.mesAno ?? "Não disponível"}
-            </span>
-          </div>
-        </header>
-
-        <AnalysisPeriodProvider
-          key={`${usuario.id}:${clienteAtual?.id ?? "cliente-sessao"}`}
-        >
-          <main
-            className="finvista-main"
-            inert={trocandoEmpresa}
-            tabIndex={-1}
-            ref={(element) => {
-              if (element && focarPainel.current) {
-                element.focus();
-                focarPainel.current = false;
-              }
-            }}
-          >
-            <FinancialCriteriaWorkspace
-              key={clienteAtual?.id}
-              page={exigeEmpresaIndividual ? "" : paginaAtiva}
-              clienteId={clienteAtual?.id}
-              consolidado={consolidadoAtivo && paginaAceitaConsolidacao}
-              usuarioAtendido={usuarioAtendido}
-            >
-              <PageBoundary
-                key={`${paginaAtiva}:${consolidadoAtivo ? "todas" : "individual"}`}
+            <div className="finvista-sidebar-bottom">
+              <div
+                className="finvista-sidebar-user"
+                role="group"
+                aria-label={`Usuário: ${usuario.nome}`}
+                title={usuario.nome}
               >
-                {paginaPremium && (acessoPlano.loading || acessoPlano.error || !acessoPlano.premium) ? (
-                  <PremiumGate onBack={()=>navigate("/dashboard")}/>
-                ) : exigeEmpresaIndividual ? (
-                  <section
-                    className="executive-panel"
-                    aria-labelledby="empresa-individual-title"
-                  >
-                    <h2 id="empresa-individual-title">Selecione uma empresa</h2>
-                    <p>Esta página está disponível na visão individual.</p>
-                    {erroEmpresa && <p role="alert">{erroEmpresa}</p>}
-                    {empresasMenu?.map((empresa) => (
-                      <p key={empresa.id}>
-                        <button
-                          type="button"
-                          disabled={trocandoEmpresa}
-                          onClick={() => void trocarEmpresaMenu(empresa)}
-                        >
-                          {empresa.nome}
-                        </button>
-                      </p>
-                    ))}
-                  </section>
-                ) : paginaAtiva === "cadastros" && usuarioAdmin ? (
-                  <AdminRegistration
-                    usuarioAtualId={usuario.id}
-                    onVoltar={() => navigate("/metas")}
-                    textoVoltar="Voltar às metas"
-                  />
-                ) : paginaAtiva === "dashboard" ? (
-                  <Dashboard
-                    key={consolidadoAtivo ? "consolidado" : clienteAtual?.id}
-                  />
-                ) : paginaAtiva === "alertas" ? (
-                  <AlertCenter />
-                ) : paginaAtiva === "metas" ? (
-                  <SpendingGoals />
-                ) : paginaAtiva === "projecao" ? (
-                  <Projection />
-                ) : paginaAtiva === "fluxo-caixa" ? (
-                  <CashFlow />
-                ) : paginaAtiva === "centros-custo" ? (
-                  <CostCenters />
-                ) : paginaAtiva === "despesas" ? (
-                  <Expenses
-                    key={consolidadoAtivo ? "consolidado" : clienteAtual?.id}
-                  />
-                ) : paginaAtiva === "orcamentos" ? (
-                  consolidadoAtivo ? (
-                    <GroupBudgets
-                      onEmpresa={trocarEmpresaMenu}
-                      empresas={empresasMenu ?? []}
-                    />
-                  ) : (
-                    <Budgets />
-                  )
-                ) : paginaAtiva === "conferencia" && consolidadoAtivo ? (
-                  <GroupConference
-                    usuarioAtendido={usuarioAtendido}
-                    clienteId={clienteAtual?.id}
-                    empresas={empresasMenu ?? []}
-                    onEmpresa={trocarEmpresaMenu}
-                  />
-                ) : paginaAtiva === "conferencia" ? (
-                  <FinancialControlCenter
-                    key={clienteAtual?.id ?? "sem-cliente"}
-                    clienteId={clienteAtual?.id}
-                    admin={usuarioAdmin}
-                  />
-                ) : paginaAtiva === "historico" ? (
-                  <History key={clienteAtual?.id ?? "sem-cliente"} />
-                ) : usuarioAdmin ? (
-                  <ImportData
-                    key={clienteAtual?.id ?? "sem-cliente"}
-                    cliente={clienteAtual}
-                  />
-                ) : (
-                  <SpendingGoals />
-                )}
-              </PageBoundary>
-            </FinancialCriteriaWorkspace>
-          </main>
-        </AnalysisPeriodProvider>
-
-        <footer className="finvista-footer">
-          <div className="finvista-footer-brand">
-            <img
-              className="finvista-brand-image"
-              src={logoEscuro}
-              alt="FinVista — Financial Intelligence"
-            />
+                <span className="finvista-user-avatar" aria-hidden="true">
+                  {usuario.nome.trim().charAt(0).toUpperCase()}
+                </span>
+                <div className="finvista-user-info">
+                  <strong title={usuario.nome}>{usuario.nome}</strong>
+                  <span>{usuarioAdmin ? "Administrador" : "Cliente"}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="finvista-sidebar-logout"
+                onClick={() => {
+                  void realizarLogout();
+                }}
+                title="Sair do FinVista"
+                aria-label="Sair do FinVista"
+              >
+                <LogoutIcon />
+                <span>Sair</span>
+              </button>
+            </div>
           </div>
+        </aside>
 
-          <div className="finvista-footer-info">
-            <div className="finvista-footer-item">
-              <small>DADOS</small>
+        {drawerOpen && (
+          <button
+            type="button"
+            className="finvista-mobile-overlay"
+            onClick={fecharMenuMobile}
+            aria-label="Fechar menu"
+          />
+        )}
 
-              <span>
-                <i className="finvista-footer-status-dot" />
-                Ambiente local
+        <div className="finvista-workspace" inert={drawerOpen}>
+          <header className="finvista-topbar">
+            <div className="finvista-topbar-left">
+              <button
+                type="button"
+                className="finvista-mobile-menu-button"
+                onClick={() => setMenuMobileAberto((valorAtual) => !valorAtual)}
+                aria-label={menuMobileAberto ? "Fechar menu" : "Abrir menu"}
+                aria-expanded={drawerOpen}
+                aria-controls="finvista-sidebar"
+              >
+                <span />
+
+                <span />
+
+                <span />
+              </button>
+
+              <nav
+                className="finvista-breadcrumb"
+                aria-label="Caminho da página"
+              >
+                <span>FinVista</span>
+                <span aria-hidden="true">›</span>
+                <span aria-current="page">
+                  {paginaAtiva === "cadastros"
+                    ? "Clientes e usuários"
+                    : paginaAtiva === "dashboard"
+                      ? "Painel executivo"
+                      : paginaAtiva === "alertas"
+                        ? "Central de Alertas"
+                        : paginaAtiva === "metas"
+                          ? "Metas financeiras"
+                          : paginaAtiva === "tributos"
+                            ? "Simulação tributária"
+                            : paginaAtiva === "projecao"
+                              ? "Projeção financeira"
+                              : paginaAtiva === "fluxo-caixa"
+                                ? "Fluxo de caixa"
+                                : paginaAtiva === "centros-custo"
+                                  ? "Centros de custo"
+                                  : paginaAtiva === "receitas"
+                                ? "Receitas"
+                              : paginaAtiva === "despesas"
+                                    ? "Despesas"
+                                    : paginaAtiva === "orcamentos"
+                                      ? "Orçamentos"
+                                      : paginaAtiva === "historico"
+                                        ? "Histórico"
+                                        : "Importação de dados"}
+                </span>
+              </nav>
+            </div>
+
+            <div className="finvista-topbar-actions">
+              <VisualThemeToggle />
+              <span
+                className="finvista-data-badge"
+                title="Base de dados do FinVista"
+              >
+                <i aria-hidden="true" />
+                Dados do FinVista
+              </span>
+              <span
+                className="finvista-reference-badge"
+                hidden={[
+                  "dashboard",
+                  "metas",
+                  "projecao",
+                  "tributos",
+                  "fluxo-caixa",
+                  "centros-custo",
+                  "despesas",
+                "receitas",
+                  "orcamentos",
+                  "historico",
+                  "conferencia",
+                ].includes(paginaAtiva)}
+                title="Referência financeira da empresa; os filtros permanecem em cada página"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="5" width="18" height="16" rx="2" />
+                  <path d="M7 3v4M17 3v4M3 10h18" />
+                </svg>
+                <span className="finvista-reference-label">Referência:</span>{" "}
+                {referenciaFinanceira?.mesAno ?? "Não disponível"}
               </span>
             </div>
+          </header>
 
-            <div className="finvista-footer-separator" />
+          <AnalysisPeriodProvider
+            key={`${usuario.id}:${clienteAtual?.id ?? "cliente-sessao"}`}
+          >
+            <main
+              className="finvista-main"
+              inert={trocandoEmpresa}
+              tabIndex={-1}
+              ref={(element) => {
+                if (element && focarPainel.current) {
+                  element.focus();
+                  focarPainel.current = false;
+                }
+              }}
+            >
+              <FinancialCriteriaWorkspace
+                key={clienteAtual?.id}
+                page={exigeEmpresaIndividual ? "" : paginaAtiva}
+                clienteId={clienteAtual?.id}
+                consolidado={consolidadoAtivo && paginaAceitaConsolidacao}
+                usuarioAtendido={usuarioAtendido}
+              >
+                <PageBoundary
+                  key={`${paginaAtiva}:${consolidadoAtivo ? "todas" : "individual"}`}
+                >
+                  {paginaPremium &&
+                  (acessoPlano.loading ||
+                    acessoPlano.error ||
+                    !acessoPlano.premium) ? (
+                    <PremiumGate onBack={() => navigate("/dashboard")} />
+                  ) : exigeEmpresaIndividual ? (
+                    <section
+                      className="executive-panel"
+                      aria-labelledby="empresa-individual-title"
+                    >
+                      <h2 id="empresa-individual-title">
+                        Selecione uma empresa
+                      </h2>
+                      <p>Esta página está disponível na visão individual.</p>
+                      {erroEmpresa && <p role="alert">{erroEmpresa}</p>}
+                      {empresasMenu?.map((empresa) => (
+                        <p key={empresa.id}>
+                          <button
+                            type="button"
+                            disabled={trocandoEmpresa}
+                            onClick={() => void trocarEmpresaMenu(empresa)}
+                          >
+                            {empresa.nome}
+                          </button>
+                        </p>
+                      ))}
+                    </section>
+                  ) : paginaAtiva === "cadastros" && usuarioAdmin ? (
+                    <AdminRegistration
+                      usuarioAtualId={usuario.id}
+                      onVoltar={() => navigate("/metas")}
+                      textoVoltar="Voltar às metas"
+                    />
+                  ) : paginaAtiva === "dashboard" ? (
+                    <Dashboard
+                      key={consolidadoAtivo ? "consolidado" : clienteAtual?.id}
+                    />
+                  ) : paginaAtiva === "alertas" ? (
+                    <AlertCenter />
+                  ) : paginaAtiva === "metas" ? (
+                    <SpendingGoals />
+                  ) : paginaAtiva === "tributos" ? (
+                    <TaxSimulation
+                      key={clienteAtual?.id}
+                      empresaNome={clienteAtual?.nome}
+                    />
+                  ) : paginaAtiva === "projecao" ? (
+                    <Projection />
+                  ) : paginaAtiva === "fluxo-caixa" ? (
+                    <CashFlow />
+                  ) : paginaAtiva === "centros-custo" ? (
+                    <CostCenters />
+                  ) : paginaAtiva === "receitas" ? (
+                  <Revenues key={`${consolidadoAtivo ? "todas" : clienteAtual?.id}:${usuarioAtendido ?? ""}`} />
+                ) : paginaAtiva === "despesas" ? (
+                    <Expenses
+                      key={consolidadoAtivo ? "consolidado" : clienteAtual?.id}
+                    />
+                  ) : paginaAtiva === "orcamentos" ? (
+                    consolidadoAtivo ? (
+                      <GroupBudgets
+                        onEmpresa={trocarEmpresaMenu}
+                        empresas={empresasMenu ?? []}
+                      />
+                    ) : (
+                      <Budgets />
+                    )
+                  ) : paginaAtiva === "conferencia" && consolidadoAtivo ? (
+                    <GroupConference
+                      usuarioAtendido={usuarioAtendido}
+                      clienteId={clienteAtual?.id}
+                      empresas={empresasMenu ?? []}
+                      onEmpresa={trocarEmpresaMenu}
+                    />
+                  ) : paginaAtiva === "conferencia" ? (
+                    <FinancialControlCenter
+                      key={clienteAtual?.id ?? "sem-cliente"}
+                      clienteId={clienteAtual?.id}
+                      admin={usuarioAdmin}
+                    />
+                  ) : paginaAtiva === "historico" ? (
+                    <History key={clienteAtual?.id ?? "sem-cliente"} />
+                  ) : usuarioAdmin ? (
+                    <ImportData
+                      key={clienteAtual?.id ?? "sem-cliente"}
+                      cliente={clienteAtual}
+                    />
+                  ) : (
+                    <SpendingGoals />
+                  )}
+                </PageBoundary>
+              </FinancialCriteriaWorkspace>
+            </main>
+          </AnalysisPeriodProvider>
 
-            <div className="finvista-footer-item">
-              <small>{usuarioAdmin ? "VERSÃO" : "PLANO · VERSÃO"}</small>
-
-              <span>{usuarioAdmin || acessoPlano.loading || acessoPlano.error
-                ? "v2.4"
-                : `${acessoPlano.premium ? "Plano Premium" : "Plano Essencial"} · v2.4`}</span>
+          <footer className="finvista-footer">
+            <div className="finvista-footer-brand">
+              <img
+                className="finvista-brand-image"
+                src={logoEscuro}
+                alt="FinVista — Financial Intelligence"
+              />
             </div>
 
-            <div className="finvista-footer-separator" />
+            <div className="finvista-footer-info">
+              <div className="finvista-footer-item">
+                <small>DADOS</small>
 
-            <span className="finvista-footer-copyright">© 2026 FinVista</span>
-          </div>
-        </footer>
+                <span>
+                  <i className="finvista-footer-status-dot" />
+                  Ambiente local
+                </span>
+              </div>
+
+              <div className="finvista-footer-separator" />
+
+              <div className="finvista-footer-item">
+                <small>{usuarioAdmin ? "VERSÃO" : "PLANO · VERSÃO"}</small>
+
+                <span>
+                  {usuarioAdmin || acessoPlano.loading || acessoPlano.error
+                    ? "v2.4"
+                    : `${acessoPlano.premium ? "Plano Premium" : "Plano Essencial"} · v2.4`}
+                </span>
+              </div>
+
+              <div className="finvista-footer-separator" />
+
+              <span className="finvista-footer-copyright">© 2026 FinVista</span>
+            </div>
+          </footer>
+        </div>
       </div>
-    </div>
-
     </PlanAccessContext.Provider>
   );
 }

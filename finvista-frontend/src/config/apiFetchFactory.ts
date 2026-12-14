@@ -4,7 +4,6 @@ interface CsrfResponse {
 }
 type FetchFunction = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** Restrito à API do FinVista. Não altera o fetch global nem repete escritas. */
 export function createApiFetch(
   apiUrl: string,
   transport: FetchFunction = fetch,
@@ -38,7 +37,6 @@ export function createApiFetch(
   }
 
   function token() {
-    // Compartilha só a consulta em andamento. Não guarda token após login/logout.
     if (!pendingToken)
       pendingToken = loadToken().finally(() => {
         pendingToken = null;
@@ -76,9 +74,7 @@ export function createApiFetch(
       let code: unknown;
       try {
         code = (await response.clone().json()).codigo;
-      } catch {
-        /* preserva resposta original */
-      }
+      } catch { /* empty */ }
       if (code === "CSRF_INVALID") {
         throw new Error(
           "A sessão de segurança mudou ou expirou. Atualize a página e confira a sessão antes de tentar novamente. A operação não foi repetida.",
